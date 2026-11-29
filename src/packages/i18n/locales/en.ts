@@ -640,6 +640,13 @@ export default {
     addon_pack_cta: "Get Music Pack"
   },
   auth: {
+    account_setup_title: "Confirm your details",
+    account_setup_body: "Check your name and enter the name of the organization you want to create.",
+    account_setup_name: "Your name",
+    account_setup_organization: "Organization or institution name",
+    account_setup_submit: "Create organization",
+    account_setup_saving: "Creating your organization…",
+    account_setup_error: "We couldn’t finish setting up your organization. Check your details and try again.",
     trial_create_title: "Create your account and try it",
     trial_login_title: "Sign in to continue to MusicScale",
     trial_subtitle: "7 free days, no card required. Continue with Google or email.",

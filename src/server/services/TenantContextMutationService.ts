@@ -61,9 +61,11 @@ export async function bootstrapUserContext(req: Request, res: Response) {
 
   const bootstrapIdentityUpdates = {
     ...(userEmail ? { email: userEmail } : {}),
-    ...(userDisplayName ? { displayName: userDisplayName } : {}),
     ...(userPhotoURL ? { photoURL: userPhotoURL } : {})
   };
+
+  const displayName = typeof req.body?.displayName === 'string' ? req.body.displayName.trim() : '';
+  const organizationName = typeof req.body?.organizationName === 'string' ? req.body.organizationName.trim() : '';
 
   const parseTimeMs = (val: any): number | undefined => {
     if (!val) return undefined;
@@ -230,6 +232,7 @@ export async function bootstrapUserContext(req: Request, res: Response) {
 
         const updates: any = {
           ...bootstrapIdentityUpdates,
+          ...(!userData?.displayName && userDisplayName ? { displayName: userDisplayName } : {}),
           lastLoginAt: FieldValue.serverTimestamp(),
           activeOrganizationId: orgId,
           primaryOrganizationId: finalPrimaryId,
@@ -291,6 +294,7 @@ export async function bootstrapUserContext(req: Request, res: Response) {
 
         const updates: any = {
           ...bootstrapIdentityUpdates,
+          ...(!userData?.displayName && userDisplayName ? { displayName: userDisplayName } : {}),
           lastLoginAt: FieldValue.serverTimestamp(),
           activeOrganizationId: orgId,
           primaryOrganizationId: finalPrimaryId,
@@ -321,12 +325,19 @@ export async function bootstrapUserContext(req: Request, res: Response) {
       }
 
       if (decision.code === BootstrapDecisionCode.CREATE_PERSONAL_ORGANIZATION) {
+        if (!displayName || !organizationName || displayName.length > 120 || organizationName.length > 120) {
+          return {
+            status: 409,
+            payload: { success: false, reasonCode: 'ACCOUNT_SETUP_REQUIRED' }
+          };
+        }
+
         const targetOrgRef = db.collection('organizations').doc();
         const targetOrgId = targetOrgRef.id;
 
         t.set(targetOrgRef, {
           id: targetOrgId,
-          name: 'My Workspace',
+          name: organizationName,
           slug: targetOrgId,
           ownerUid: uid,
           status: 'active',
@@ -379,6 +390,7 @@ export async function bootstrapUserContext(req: Request, res: Response) {
 
         const updates: any = {
           ...bootstrapIdentityUpdates,
+          displayName,
           lastLoginAt: FieldValue.serverTimestamp(),
           activeOrganizationId: targetOrgId,
           primaryOrganizationId: finalPrimaryId,
@@ -391,7 +403,6 @@ export async function bootstrapUserContext(req: Request, res: Response) {
            t.set(userRef, { 
              uid, 
              email: userEmail, 
-             displayName: userDisplayName, 
              photoURL: userPhotoURL, 
              createdAt: FieldValue.serverTimestamp(), 
              ...updates 

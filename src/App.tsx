@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, lazy, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { AuthProvider, useAuth } from './contexts/AuthContext.js';
@@ -15,6 +15,7 @@ import { performanceEngine } from './packages/telemetry/performance.js';
 import { i18nEngine } from './packages/i18n/index.js';
 import { initializeOSHardening } from './packages/os/index.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
+import { resolveSafePostLoginPath } from './lib/connectLaunchPolicy.js';
 import { Toaster } from 'react-hot-toast';
 
 initializeOSHardening();
@@ -26,6 +27,7 @@ const DataDeletion = lazy(() => import('./pages/DataDeletion.js').then(module =>
 const Refunds = lazy(() => import('./pages/Refunds.js').then(module => ({ default: module.Refunds })));
 const Cancellation = lazy(() => import('./pages/Cancellation.js').then(module => ({ default: module.Cancellation })));
 const Login = lazy(() => import('./pages/Login.js').then(module => ({ default: module.Login })));
+const AccountSetup = lazy(() => import('./components/AccountSetup.js'));
 const Join = lazy(() => import('./pages/Join.js').then(module => ({ default: module.Join })));
 const Dashboard = lazy(() => import('./pages/Dashboard.js').then(module => ({ default: module.Dashboard })));
 const Checkout = lazy(() => import('./pages/Checkout.js'));
@@ -46,6 +48,16 @@ function LoadingFallback() {
       <div className="w-8 h-8 rounded-full border-2 border-[#2B85EB]/30 border-t-[#2B85EB] animate-spin" />
     </div>
   );
+}
+
+function AccountSetupGate() {
+  const { user, needsAccountSetup, logout } = useAuth();
+  const { pathname, search } = useLocation();
+
+  if (!user || !needsAccountSetup) return <Outlet />;
+
+  const trial = pathname === '/trial' || resolveSafePostLoginPath(search) === '/trial';
+  return <AccountSetup key={user.uid} user={user} trial={trial} logout={logout} />;
 }
 
 function GlobalTelemetry() {
@@ -80,12 +92,19 @@ export default function App() {
               <Suspense fallback={<LoadingFallback />}>
                 <Routes>
                 <Route path="/" element={<Home />} />
-                <Route path="/login" element={<Login />} />
                 <Route path="/join/:orgId" element={<Join />} />
-                <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/dashboard/:tab" element={<Dashboard />} />
-                <Route path="/dashboard/:tab/:subTab" element={<Dashboard />} />
-                <Route path="/dashboard/billing/success" element={<BillingSuccess />} />
+                <Route element={<AccountSetupGate />}>
+                  <Route path="/login" element={<Login />} />
+                  <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/dashboard/:tab" element={<Dashboard />} />
+                  <Route path="/dashboard/:tab/:subTab" element={<Dashboard />} />
+                  <Route path="/dashboard/billing/success" element={<BillingSuccess />} />
+                  <Route path="/upgrade" element={<Checkout />} />
+                  <Route path="/checkout" element={<Checkout />} />
+                  <Route path="/trial" element={<TrialStart />} />
+                  <Route path="/connect/launch" element={<ConnectLaunch />} />
+                  <Route path="/apps/:appId/launch" element={<EcosystemAppLaunch />} />
+                </Route>
                 <Route path="/admin/debug/organization" element={<AdminDebug />} />
                 <Route path="/admin/ecosystem" element={<EcosystemAdmin />} />
                 <Route path="/admin/ecosystem/organizations" element={<EcosystemAdmin />} />
@@ -93,11 +112,6 @@ export default function App() {
                 <Route path="/admin/trials" element={<TrialManagement />} />
                 <Route path="/admin/database" element={<EcosystemDataConsole />} />
                 <Route path="/ecosystem/data-console" element={<EcosystemDataConsole />} />
-                <Route path="/upgrade" element={<Checkout />} />
-                <Route path="/checkout" element={<Checkout />} />
-                <Route path="/trial" element={<TrialStart />} />
-                <Route path="/connect/launch" element={<ConnectLaunch />} />
-                <Route path="/apps/:appId/launch" element={<EcosystemAppLaunch />} />
                 <Route path="/musicscale" element={<MusicScaleLanding />} />
                 <Route path="/termos-de-uso" element={<Terms />} />
                 <Route path="/terms" element={<Terms />} />

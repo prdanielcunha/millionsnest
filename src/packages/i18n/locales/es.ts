@@ -649,6 +649,13 @@ export default {
     addon_pack_cta: "Comprar Paquete"
   },
   auth: {
+    account_setup_title: "Confirma tus datos",
+    account_setup_body: "Revisa tu nombre e indica el nombre de la organización que quieres crear.",
+    account_setup_name: "Tu nombre",
+    account_setup_organization: "Nombre de la organización o institución",
+    account_setup_submit: "Crear organización",
+    account_setup_saving: "Creando tu organización…",
+    account_setup_error: "No se pudo completar la creación. Revisa tus datos e inténtalo de nuevo.",
     trial_create_title: "Crea tu cuenta y pruébalo",
     trial_login_title: "Entra para continuar en MusicScale",
     trial_subtitle: "7 días gratis, sin tarjeta. Continúa con Google o correo electrónico.",
