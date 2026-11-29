@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { useTranslation } from 'react-i18next';
+import { analytics } from '../lib/analytics.js';
 import { withTimeout } from '../lib/utils.js';
 import { MillionsNestLogo } from './MillionsNestLogo.js';
 import { MusicScaleEntryBrand } from './MusicScaleEntryBrand.js';
@@ -29,6 +30,9 @@ export default function AccountSetup({ user, trial, logout }: { user: User; tria
       const result = await response.json();
       if (!response.ok || result?.success !== true) throw new Error('Account setup failed');
 
+      if (result.createdOrganization) {
+        analytics.track('signup', { userId: user.uid, organizationId: result.activeOrganizationId });
+      }
       window.location.reload();
     } catch {
       setFailed(true);
