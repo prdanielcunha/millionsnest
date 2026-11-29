@@ -206,9 +206,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           const userSnap = await withTimeout(getDoc(userRef), 8000, "Firestore timeout loading user");
           if (!isCurrentAuthEvent()) return;
+
+          const existingProfile = userSnap.data() as UserProfile | undefined;
+          const inviteRedirect = sessionStorage.getItem('mn_invite_redirect');
+          const parsedRedirect = parseInvitationRedirectPath(inviteRedirect);
+          // MusicScale can create an identity profile before the user has joined or created a tenant.
+          const hasUnassignedProfile = existingProfile &&
+            (!existingProfile.systemRole || existingProfile.systemRole === 'user') &&
+            !existingProfile.organizationId && !existingProfile.activeOrganizationId &&
+            !existingProfile.primaryOrganizationId && !existingProfile.defaultOrganizationId &&
+            !existingProfile.organizations?.length;
           
-          if (userSnap.exists()) {
-            const userData = userSnap.data() as UserProfile;
+          if (existingProfile && (!hasUnassignedProfile || parsedRedirect.valid)) {
+            const userData = existingProfile;
             let mergeData: any = { lastLoginAt: serverTimestamp() };
             
             try {
@@ -299,10 +309,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               }
             });
           } else {
-            // New user without profile
             setProfile(null);
-            const inviteRedirect = sessionStorage.getItem('mn_invite_redirect');
-            const parsedRedirect = parseInvitationRedirectPath(inviteRedirect);
+            setCanonicalContext(null);
             
             if (parsedRedirect.valid) {
                 // Let Login/App handle the redirect to /join
@@ -343,8 +351,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
                    if (bootstrapAttempt.response.status === 409 && bootstrapAttempt.payload?.reasonCode === 'ACCOUNT_SETUP_REQUIRED') {
                      setAccountSetupUid(currentUser.uid);
-                     window.clearTimeout(authRestoreWatchdog);
                      setLoading(false);
+                     window.clearTimeout(authRestoreWatchdog);
                      return;
                    }
 
@@ -432,8 +440,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       
       if (isCurrentAuthEvent()) {
-        window.clearTimeout(authRestoreWatchdog);
         setLoading(false);
+        window.clearTimeout(authRestoreWatchdog);
         window.performance?.mark?.('auth_restored');
       }
     });
