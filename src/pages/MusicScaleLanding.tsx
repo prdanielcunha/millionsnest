@@ -60,7 +60,8 @@ const FAQItem = ({ question, answer }: { question: string, answer: string }) => 
 };
 
 export function MusicScaleLanding() {
-  const { t } = useTranslation(["musicscale", "common"]);
+  const { t, i18n } = useTranslation(["musicscale", "common"]);
+  const demoLang = (i18n.resolvedLanguage || i18n.language || 'pt').split('-')[0];
   const navigate = useNavigate();
   const { hash, search } = useLocation();
   const { user, profile, loading: authLoading } = useAuth();
@@ -148,6 +149,7 @@ export function MusicScaleLanding() {
     { step: "03", title: t('musicscale:demo_step3_title', 'Notifique a equipe'), desc: t('musicscale:demo_step3_desc', 'Dispare notificações automáticas para todos os envolvidos.') },
     { step: "04", title: t('musicscale:demo_step4_title', 'Receba confirmações'), desc: t('musicscale:demo_step4_desc', 'Acompanhe quem confirmou presença no aplicativo.') },
     { step: "05", title: t('musicscale:demo_step5_title', 'Use o Performance Mode'), desc: t('musicscale:demo_step5_desc', 'Visual escuro e focado para o momento do culto.') },
+    { step: "06", title: demoLang === "en" ? "Explore the dashboard" : demoLang === "es" ? "Explora el panel" : "Conheça o painel", desc: demoLang === "en" ? "Quick tools and your next service in one place." : demoLang === "es" ? "Herramientas rápidas y tu próximo culto." : "Ferramentas rápidas e seu próximo culto em um só lugar." },
   ];
 
   return (
