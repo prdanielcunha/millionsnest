@@ -1,3 +1,4 @@
+# Editorial release: approved product icon catalog regression fixed.
 # Publish the assisted MusicScale first-access trial recovery using the existing Hosting pipeline.
 # Triggered only when this workflow file is first merged into production.
 name: Hub Firebase Site Release - Assisted Trial

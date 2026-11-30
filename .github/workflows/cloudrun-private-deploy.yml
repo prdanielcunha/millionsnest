@@ -1,3 +1,4 @@
+# Matching API revision for editorial brand repair.
 # Exact production redeploy marker — no runtime behavior change.
 name: Cloud Run Private Deploy
 
