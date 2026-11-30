@@ -1,6 +1,6 @@
 import {useMemo,useState} from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, ArrowUp, CalendarDays, CheckCircle2, Clock3, FileText, HelpCircle, ListMusic, Music2, Plus, RefreshCw, XCircle, Bell, UsersRound } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, CheckCircle2, FileText, HelpCircle, ListMusic, Plus, RefreshCw, XCircle, Bell, UsersRound } from 'lucide-react';
 import Button from './musicscale/components/common/Button.js';
 import { ChordsRenderer, parseChordsAndLyrics, darkThemeColors } from './musicscale/components/songs/ChordsRenderer.js';
 import { MusicalNote, formatMusicalNote } from './musicscale/components/common/MusicalNote.js';

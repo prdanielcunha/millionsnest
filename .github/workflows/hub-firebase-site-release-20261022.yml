@@ -23,8 +23,8 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Checkout exact approved revision
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -130,6 +130,24 @@ jobs:
           ASSET=brand/nestfinance/nf-continuous/v2/symbols/nestfinance-gradient.svg
           curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "https://www.millionsnest.com/$ASSET" -o /tmp/hub-approved-nf.svg
           cmp "public/$ASSET" /tmp/hub-approved-nf.svg
+
+      - name: Verify source-based previews on published site (anonymous)
+        env:
+          SMOKE_EXPECT_SOURCE_PREVIEWS: "1"
+          SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/browser-smoke-artifacts
+        run: |
+          mkdir -p "$RUNNER_TEMP/mn-browser"
+          npm install --prefix "$RUNNER_TEMP/mn-browser" --no-save --no-audit --no-fund playwright@1.51.1
+          cp scripts/smoke_public_growth.mjs "$RUNNER_TEMP/mn-browser/"
+          "$RUNNER_TEMP/mn-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+          node "$RUNNER_TEMP/mn-browser/smoke_public_growth.mjs"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-preview-browser-evidence
+          path: browser-smoke-artifacts/
+          retention-days: 3
 
 # Approved transparent MillionsNest brand refresh, 2026-10-22.
 

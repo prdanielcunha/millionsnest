@@ -1,23 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  Bell,
-  CalendarDays,
-  Check,
-  ChevronRight,
-  CircleHelp,
-  Clock3,
-  GripVertical,
-  Headphones,
-  MapPin,
-  Music2,
-  Pause,
-  Play,
-  Plus,
-  SlidersHorizontal,
-  Sparkles,
-  UsersRound,
-  Volume2,
-} from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { LocalScale, LocalRepertoire, LocalConfirmation, LocalPerformance } from "./product-preview/MusicScalePublicPreview.js";
 

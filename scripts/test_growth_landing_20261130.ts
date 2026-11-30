@@ -50,3 +50,7 @@ assert.match(preview,/transposeChordDocument\(text,'G',key\)/);
 assert.match(read('src/components/Ecosystem.tsx'),/FinanceProductPreview/);
 assert.match(read('src/components/Ecosystem.tsx'),/JourneyProductPreview/);
 console.log('PASS app chord and tab engines, original lyrics preserved, source-based portfolio');
+
+assert.match(read('src/components/EscalasMockup.tsx'),/LocalRepertoire/);
+assert.match(read('src/components/Ecosystem.tsx'),/id="produto-musicscale"/);
+assert.match(read('src/components/ProductMotionStage.tsx'),/#produto-musicscale/);

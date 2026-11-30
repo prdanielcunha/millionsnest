@@ -31,6 +31,14 @@ for (const profile of profiles) {
     await go('/');
     await visible(page.getByRole('heading',{name:/Tecnologia que simplifica a gestão/}));
     await visible(page.getByRole('link',{name:/NestTuner/}));
+    if(process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1'){
+      await visible(page.getByText('O que você vai cuidar hoje?',{exact:true}));
+      await visible(page.getByText('Journey / Follow-up',{exact:true}));
+      assert.equal(await page.getByText('NestLocal',{exact:true}).count(),0);
+      const repertoire=page.locator('#produto-musicscale');
+      await repertoire.getByRole('button',{name:'Mover música para baixo'}).first().click();
+      assert.match(await repertoire.innerText(),/Graça sobre graça/);
+    }
     await checkWidth(); await shot('home');
     await go('/musicscale');
     await visible(page.getByRole('heading',{name:/Organize seu louvor/}));
@@ -44,10 +52,15 @@ for (const profile of profiles) {
     assert.equal(await note.textContent(),'G');
     await toolkit.getByRole('button',{name:'Subir um semitom'}).click();
     assert.equal(await note.textContent(),'A♭');
-    assert.ok(await toolkit.getByLabel('Ab',{exact:false}).count()>0 || (await toolkit.innerText()).includes('A♭'));
-    await toolkit.getByRole('button',{name:'Materiais da música'}).click();
-    await visible(toolkit.getByText('Exercício de guitarra.txt',{exact:true}));
-    await toolkit.getByRole('button',{name:'Fechar',exact:true}).click();
+    if(process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1'){
+      await visible(toolkit.getByRole('button',{name:'Materiais da música'}));
+      assert.ok(await toolkit.locator('[aria-label]').filter({hasText:'A♭'}).count()>0,'rendered chord should transpose');
+      await toolkit.getByRole('button',{name:'Materiais da música'}).click();
+      await visible(toolkit.getByText('Exercício de guitarra.txt',{exact:true}));
+      await toolkit.getByRole('button',{name:'Fechar',exact:true}).click();
+      const tabs=toolkit.locator('details').filter({hasText:/tablatura/i});
+      assert.ok(await tabs.count()>0,'tablature must be available');
+    }
     await toolkit.getByRole('button',{name:'Restaurar tom'}).click();
     assert.equal(await note.textContent(),'G');
     await hero.click();await page.waitForURL('**/trial');
