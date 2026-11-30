@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useNavigate, Navigate, useLocation } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation, Trans } from "react-i18next";
 import { Navbar } from "../components/Navbar.js";
 import { MusicScaleGuidedDemo, RepertoireVisual } from "../components/MusicScaleGuidedDemo.js";

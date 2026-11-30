@@ -13,7 +13,7 @@ function ProductIcon({ app }: { app: EcosystemApp }) {
   }
   if (app.id === "nestlocal") return <MapPin className="h-5 w-5" />;
   if (app.id === "nestjourney") return <Route className="h-5 w-5" />;
-  return <img src="/LogoIconMusicScale-1.png" alt="" aria-hidden="true" className="h-6 w-6 object-contain" />;
+  return <img src="/brand/musicscale/v1/mark-192.png" alt="" aria-hidden="true" className="h-6 w-6 object-contain" />;
 }
 
 function ProductPreview({ appId }: { appId: string }) {
