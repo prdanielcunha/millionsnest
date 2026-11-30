@@ -29,3 +29,12 @@ assert.match(hero,/href="#ecossistema"/);
 assert.match(read('src/components/ProductMotionStage.tsx'),/MillionsNestLogo markOnly/);
 assert.match(read('src/components/Pricing.tsx'),/<details[\s\S]*?pricing_compare_title/);
 console.log('PASS compact editorial heroes, catalog-first layout, and optional details');
+
+const preview=read('src/components/product-preview/MusicScalePublicPreview.tsx');
+assert.match(preview,/ChordsRenderer parsedContent/);
+assert.match(preview,/transposeChordWithPreference\('G',offset,true\)/);
+assert.match(preview,/LocalConfirmation/);
+assert.doesNotMatch(preview,/firebase|fetch\(|useAuth|useApi|localStorage|sessionStorage/);
+assert.match(read('src/components/MusicScaleGuidedDemo.tsx'),/LocalRepertoire/);
+assert.match(read('src/components/MusicScaleGrowthShowcase.tsx'),/LocalPerformance offset=\{offset\}/);
+console.log('PASS source-based demos use pure renderer and local state');
