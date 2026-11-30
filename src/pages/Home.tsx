@@ -38,10 +38,9 @@ export function Home() {
       if (['produto','action-os-demo','como-comecar'].includes(target)) setExpanded(true);
       const timer = window.setTimeout(() => document.getElementById(target)?.scrollIntoView({block:'start'}), 180);
       return () => window.clearTimeout(timer);
-    } else {
-      window.scrollTo(0, 0);
     }
-  }, [hash,expanded]);
+  }, [hash,expanded,authLoading]);
+  useEffect(()=>{if(!hash)window.scrollTo(0,0)},[hash]);
 
   if (authLoading) {
     return (

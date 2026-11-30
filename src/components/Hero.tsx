@@ -25,7 +25,7 @@ export function Hero() {
           <p className="mt-4 text-xs leading-relaxed text-slate-400">{t('hero_support_note')}</p>
         </div>
         <div className="min-w-0 rounded-[28px] border border-white/10 bg-[#11121D] p-2 shadow-[0_28px_80px_rgba(0,0,0,.4)] sm:p-3">
-          <div className="flex items-center justify-between px-3 py-2 text-[10px] text-slate-400"><span>MillionsNest Hub</span><span className="text-[#B5A5FF]">{t('hero_canvas_label')}</span></div>
+          <div className="flex items-center justify-between px-3 py-2 text-[10px] text-slate-400"><span>MillionsNest Hub</span><span className="text-[#B5A5FF]">{t('editorial_tag')}</span></div>
           <ProductMotionStage/>
         </div>
       </div>

@@ -98,7 +98,7 @@ function CreateScaleVisual() {
   );
 }
 
-export function RepertoireVisual() {
+export function RepertoireVisual({hero=false}: {hero?: boolean} = {}) {
   const { t } = useTranslation(["musicscale"]);
   const songs = [
     { title: t("demo_visual.song_one", "Canção de Esperança"), keyName: "G", bpm: "72" },
@@ -108,26 +108,26 @@ export function RepertoireVisual() {
   return (
     <div className="h-full bg-[#07090D]">
       <FrameHeader title={t("demo_visual.repertoire_title", "Repertório do culto")} kicker={t("demo_visual.product_ui", "INTERFACE DO PRODUTO")} />
-      <div className="p-4 sm:p-5">
+      <div className={hero?"p-4 sm:p-7":"p-4 sm:p-5"}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <div className="text-[8px] font-bold uppercase tracking-[0.16em] text-[#637083]">{t("demo_visual.sunday_service", "Culto de Domingo")}</div>
-            <div className="mt-1 text-[11px] font-semibold text-white">{t("demo_visual.songs_ready", "3 músicas organizadas")}</div>
+            <div className={hero?"mt-1 text-lg font-semibold text-white":"mt-1 text-[11px] font-semibold text-white"}>{t("demo_visual.songs_ready", "3 músicas organizadas")}</div>
           </div>
           <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#2B85EB]/20 bg-[#2B85EB]/10 px-2.5 py-2 text-[8px] font-semibold text-[#9AC8FF]">
             <Plus className="h-3 w-3" /> {t("demo_visual.add_song", "Adicionar música")}
           </div>
         </div>
-        <div className="space-y-2">
+        <div className={hero?"space-y-3":"space-y-2"}>
           {songs.map((song, index) => (
-            <div key={song.title} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
+            <div key={song.title} className={hero?"grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] p-3 sm:gap-3 sm:p-4":"grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"}>
               <div className="flex items-center gap-2">
                 <GripVertical className="h-3.5 w-3.5 text-[#465162]" />
                 <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#2B85EB]/10 text-[9px] font-bold text-[#87BCFF]">{index + 1}</div>
               </div>
               <div className="min-w-0">
-                <div className="truncate text-[10px] font-semibold text-white">{song.title}</div>
-                <div className="mt-1 flex items-center gap-2 text-[8px] text-[#697586]">
+                <div className={hero?"truncate text-sm font-semibold text-white":"truncate text-[10px] font-semibold text-white"}>{song.title}</div>
+                <div className={hero?"mt-1 flex items-center gap-2 text-xs text-[#AAB5C5]":"mt-1 flex items-center gap-2 text-[8px] text-[#697586]"}>
                   <Headphones className="h-3 w-3" />
                   {t("demo_visual.reference_ready", "Referência pronta")}
                 </div>
@@ -139,7 +139,7 @@ export function RepertoireVisual() {
             </div>
           ))}
         </div>
-        <div className="mt-4 flex items-center gap-2 text-[8px] text-[#657183]">
+        <div className={hero?"mt-4 flex items-center gap-2 text-xs text-[#AAB5C5]":"mt-4 flex items-center gap-2 text-[8px] text-[#657183]"}>
           <SlidersHorizontal className="h-3.5 w-3.5" />
           {t("demo_visual.local_settings", "Tom e BPM podem ser definidos para esta escala sem alterar a música original.")}
         </div>

@@ -1,121 +1,43 @@
-import { motion, useReducedMotion } from "framer-motion";
-import { Check, CircleDot, Clock3, Music2, Radio, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ECOSYSTEM_APPS } from "../lib/apps.js";
+import { AudioLines, MapPin, Radio } from "lucide-react";
+import { MillionsNestLogo } from "./MillionsNestLogo.js";
 
-const productIconAssets = Object.fromEntries(ECOSYSTEM_APPS.map(app => [app.name, app.iconAsset]));
+const nodes = [
+  {id:'musicscale',name:'MusicScale',x:25,y:21},
+  {id:'nestfinance',name:'NestFinance',x:75,y:21},
+  {id:'nestjourney',name:'NestJourney',x:25,y:79},
+  {id:'nestlocal',name:'NestLocal',x:75,y:79},
+] as const;
 
-const demoRows = [
-  { icon: Music2, key: "hero_demo_scale", metaKey: "hero_demo_scale_meta" },
-  { icon: UsersRound, key: "hero_demo_confirmations", metaKey: "hero_demo_confirmations_meta" },
-  { icon: Radio, key: "hero_demo_conduct", metaKey: "hero_demo_conduct_meta" },
-];
-
+/** Illustrative ecosystem architecture, not a live telemetry display. */
 export function ProductMotionStage() {
-  const { t } = useTranslation(["landing"]);
-  const reduceMotion = useReducedMotion();
-
-  return (
-    <div className="relative overflow-hidden rounded-[30px] border border-white/10 bg-[#080B11] shadow-[0_45px_120px_rgba(0,0,0,0.55)]">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_-10%,rgba(43,133,235,.20),transparent_42%)]" />
-
-      <div className="relative flex items-center justify-between border-b border-white/[0.07] bg-[#090D14]/90 px-4 py-3.5 sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.035]">
-            <img src="/brand/musicscale/v1/mark-192.png" onError={event=>{event.currentTarget.onerror=null;event.currentTarget.src="/LogoIconMusicScale-1.png";}} alt="" aria-hidden="true" className="h-5 w-5 object-contain" />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-[10px] font-semibold uppercase tracking-[0.17em] text-[#667181]">
-              {t("hero_demo_label")}
-            </p>
-            <p className="truncate text-sm font-semibold text-white">MusicScale × MillionsNest</p>
-          </div>
-        </div>
-        <div className="ml-3 inline-flex shrink-0 items-center gap-2 rounded-full border border-[#2B85EB]/20 bg-[#2B85EB]/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[#86BEFF]">
-          <CircleDot className="h-3 w-3" />
-          {t("hero_demo_sample")}
-        </div>
+  const {t}=useTranslation(['landing']);
+  return <figure className="relative isolate overflow-hidden rounded-[22px] border border-white/10 bg-[#090B14]">
+    <div className="relative min-h-[340px] sm:min-h-[390px]">
+      <div aria-hidden="true" className="absolute inset-0 opacity-40" style={{backgroundImage:'radial-gradient(rgba(155,155,255,.20) 1px,transparent 1px)',backgroundSize:'22px 22px',maskImage:'radial-gradient(ellipse,black 20%,transparent 75%)'}}/>
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none">
+        <defs><linearGradient id="nest-orbit-line"><stop stopColor="#5E73FF" stopOpacity=".18"/><stop offset=".5" stopColor="#A38AFF" stopOpacity=".8"/><stop offset="1" stopColor="#5E73FF" stopOpacity=".18"/></linearGradient></defs>
+        <ellipse cx="50" cy="50" rx="36" ry="41" stroke="#A38AFF" strokeOpacity=".12" strokeWidth=".2" vectorEffect="non-scaling-stroke"/>
+        <ellipse cx="50" cy="50" rx="24" ry="28" stroke="#A38AFF" strokeOpacity=".2" strokeWidth=".5" vectorEffect="non-scaling-stroke"/>
+        {nodes.map(n=><path key={n.id} d={`M50 50 Q50 ${n.y} ${n.x} ${n.y}`} stroke="url(#nest-orbit-line)" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>)}
+      </svg>
+      <div className="absolute left-1/2 top-1/2 flex h-[96px] w-[96px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-[25px] border border-[#A38AFF]/30 bg-[#151329] shadow-[0_0_60px_rgba(107,70,255,.20)] sm:h-[116px] sm:w-[116px]">
+        <MillionsNestLogo markOnly className="h-12 w-12 sm:h-14 sm:w-14"/><span className="mt-2 text-[10px] font-semibold text-[#D9D1FF]">Hub</span>
       </div>
-
-      <div className="relative grid gap-0 lg:grid-cols-[.32fr_.68fr]">
-        <aside className="border-b border-white/[0.06] bg-[#070A10]/85 p-3 lg:border-b-0 lg:border-r">
-          <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
-            {[
-              ["MusicScale", true],
-              ["NestFinance", false],
-              ["NestJourney", false],
-            ].map(([name, active]) => (
-              <div
-                key={String(name)}
-                className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 ${active
-                  ? "border-[#2B85EB]/25 bg-[#2B85EB]/10"
-                  : "border-white/[0.05] bg-white/[0.018]"}`}
-              >
-                {productIconAssets[String(name)] ? (
-                  <img src={productIconAssets[String(name)]} alt="" aria-hidden="true" className="h-5 w-5 shrink-0 object-contain" />
-                ) : <span className={`h-2 w-2 shrink-0 rounded-full ${active ? "bg-[#66A8FF]" : "bg-white/15"}`} />}
-                <span className={`truncate text-[10px] font-semibold ${active ? "text-white" : "text-[#697484]"}`}>
-                  {name}
-                </span>
-              </div>
-            ))}
-          </div>
-        </aside>
-
-        <div className="p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#667181]">
-                {t("hero_demo_next_service")}
-              </div>
-              <h3 className="mt-1.5 text-lg font-semibold tracking-[-0.025em] text-white sm:text-xl">
-                {t("hero_demo_service_title")}
-              </h3>
-              <p className="mt-1 text-xs text-[#7F8998]">{t("hero_demo_service_meta")}</p>
-            </div>
-            <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-emerald-400/15 bg-emerald-400/[0.055] px-2.5 py-1.5 text-[9px] font-semibold text-emerald-300 sm:flex">
-              <Check className="h-3 w-3" />
-              {t("hero_demo_published")}
-            </div>
-          </div>
-
-          <div className="mt-5 space-y-2.5">
-            {demoRows.map(({ icon: Icon, key, metaKey }, index) => (
-              <motion.div
-                key={key}
-                initial={reduceMotion ? false : { opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.4, delay: reduceMotion ? 0 : 0.25 + index * 0.18 }}
-                className="group flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.022] p-3.5"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-[#0B1018] text-[#78B5FF]">
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-[#E7EBF2]">{t(key)}</p>
-                  <p className="mt-0.5 truncate text-[10px] text-[#687384]">{t(metaKey)}</p>
-                </div>
-                <motion.span
-                  aria-hidden="true"
-                  animate={reduceMotion ? undefined : { opacity: [0.35, 1, 0.35] }}
-                  transition={{ duration: 2.2, delay: index * 0.3, repeat: Infinity }}
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300"
-                />
-              </motion.div>
-            ))}
-          </div>
-
-          <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]">
-            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/[0.05] bg-black/20 px-3 py-2.5">
-              <Clock3 className="h-3.5 w-3.5 shrink-0 text-[#647083]" />
-              <span className="truncate text-[10px] text-[#7E8999]">{t("hero_demo_sync")}</span>
-            </div>
-            <div className="rounded-xl border border-[#2B85EB]/15 bg-[#2B85EB]/[0.06] px-3 py-2.5 text-center text-[10px] font-semibold text-[#A9CEFF]">
-              {t("hero_demo_hub_state")}
-            </div>
-          </div>
+      {nodes.map(n=>{
+        const app=ECOSYSTEM_APPS.find(a=>a.id===n.id);
+        const asset=n.id==='musicscale'?'/brand/musicscale/v1/mark-192.png':app?.iconAsset;
+        return <div key={n.id} className="absolute flex w-[42%] max-w-[176px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-[#121622] px-2 py-3 text-center shadow-[0_12px_30px_rgba(0,0,0,.25)] sm:py-4" style={{left:n.x+'%',top:n.y+'%'}}>
+          {asset?<img src={asset} alt="" width={34} height={34} className="h-8 w-8 object-contain"/>:<MapPin className="h-8 w-8 text-[#A99BFF]" aria-hidden="true"/>}
+          <span className="text-xs font-semibold text-white sm:text-sm">{n.name}</span>
+          <span className="text-[10px] text-slate-400">{t(app?.badgeLabelKey || (app?.status==='active'?'ecosystem_status_live':'ecosystem_status_soon'))}</span>
         </div>
-      </div>
+      })}
     </div>
-  );
+    <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-xs text-[#A5AEC4]">
+      <span className="inline-flex items-center gap-2"><Radio aria-hidden="true" className="h-4 w-4 text-[#B5A5FF]"/>MillionsNest Connect</span>
+      <span className="inline-flex items-center gap-2"><AudioLines aria-hidden="true" className="h-4 w-4 text-[#8AB8FF]"/>NestTuner</span>
+    </figcaption>
+  </figure>;
 }

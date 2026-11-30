@@ -78,6 +78,10 @@ export function MusicScaleLanding() {
   useEffect(() => {
     if (!hash) { window.scrollTo(0,0); return; }
     const id = hash.slice(1);
+    if (id === 'comece-com-ajuda') {
+      const support = document.getElementById(id)?.closest('details');
+      if (support) support.open = true;
+    }
     const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({block:'start'}),100);
     return () => window.clearTimeout(timer);
   },[hash,authLoading,loadingOrg]);
@@ -135,7 +139,7 @@ export function MusicScaleLanding() {
     });
     const el = document.getElementById('musicscale-demo');
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+      el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }
   };
 
@@ -175,7 +179,7 @@ export function MusicScaleLanding() {
           <div className="min-w-0">
             <div className="rounded-[28px] border border-white/10 bg-[#101725] p-2 shadow-[0_26px_75px_rgba(0,0,0,.42)] sm:p-3">
               <div className="flex items-center justify-between px-2 py-2 text-[10px] text-slate-400"><span>musicscale.millionsnest.com</span><span>{t('musicscale:editorial_preview')}</span></div>
-              <div className="overflow-hidden rounded-[20px] border border-white/10"><RepertoireVisual /></div>
+              <div className="overflow-hidden rounded-[20px] border border-white/10"><RepertoireVisual hero /></div>
             </div>
             <p className="mt-3 text-center text-xs text-slate-400">{t('musicscale:editorial_audience')}</p>
           </div>
@@ -259,24 +263,15 @@ export function MusicScaleLanding() {
       </details>
       {/* Pricing Section with Premium Transition */}
       <div id="pricing-section" className="scroll-mt-24 pt-4 pb-8 bg-[#050505] relative">
-        <span id="precos" className="absolute -top-24" />
         <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-[#0B0F19] to-transparent pointer-events-none" />
-        <div className="max-w-4xl mx-auto px-6 text-center mb-[-2rem] relative z-10">
-           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#2B85EB]/10 border border-[#2B85EB]/20 text-[#2B85EB] text-xs font-semibold tracking-widest uppercase mb-8">
-             {t('musicscale:pricing_tag', 'Planos e Valores')}
-           </div>
-           <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-8">
-             {t('musicscale:pricing_title', 'Escolha o plano que combina com o momento do seu ministério.')}
-           </h2>
-        </div>
         <Pricing />
       </div>
 
       {/* FAQ Específico */}
-      <section className="py-16 md:py-24 bg-[#050505] relative border-t border-white/5">
+      <section className="py-12 md:py-16 bg-[#050505] relative border-t border-white/5">
         <div className="absolute top-0 right-1/4 w-[800px] h-[400px] bg-[#2B85EB]/5 blur-[120px] rounded-full pointer-events-none z-0" />
         <div className="max-w-4xl mx-auto px-6 relative z-10">
-          <div className="text-center mb-16">
+          <div className="text-center mb-8">
             <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-6">
               {t('musicscale:faq_title', 'Perguntas frequentes')}
             </h2>
@@ -330,11 +325,11 @@ export function MusicScaleLanding() {
       <section className="py-16 md:py-24 px-6 relative overflow-hidden bg-[#050505] border-t border-white/5">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[600px] bg-[#2B85EB]/10 rounded-full blur-[150px] pointer-events-none" />
         <div className="max-w-4xl mx-auto text-center relative z-10">
-          <MusicScaleLogo className="justify-center mb-12" />
-          <h2 className="text-5xl md:text-6xl lg:text-7xl font-bold mb-10 tracking-tight text-white leading-tight">
+          <MusicScaleLogo className="justify-center mb-6" />
+          <h2 className="text-4xl md:text-5xl font-semibold mb-5 tracking-tight text-white leading-tight">
             {t('musicscale:final_cta_title', 'Sua próxima escala pode ser organizada com clareza, beleza e paz.')}
           </h2>
-          <p className="text-xl md:text-2xl text-[#A0A7B5] mb-16 font-light max-w-2xl mx-auto">
+          <p className="text-base md:text-lg text-[#A0A7B5] mb-7 font-light max-w-2xl mx-auto">
             {t('musicscale:final_cta_subtitle', 'Comece hoje e veja sua equipe preparada antes do próximo culto.')}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6 w-full sm:w-auto">
