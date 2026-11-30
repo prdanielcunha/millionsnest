@@ -9,9 +9,9 @@ const shell = readFileSync('src/components/EcosystemShell.tsx', 'utf8');
 const workspace = readFileSync('src/components/dashboard/EcosystemWorkspaceHome.tsx', 'utf8');
 const organization = readFileSync('src/components/OrganizationManager.tsx', 'utf8');
 
-assert.match(hero, /max-w-\[1440px\]/, 'public hero must use the wider Design 3 canvas');
-assert.match(hero, /max-w-6xl/, 'product workflow must become the dominant full-width hero visual');
-assert.match(hero, /millionsnest\.com/, 'hero product stage must be presented like a premium product window');
+assert.match(hero, /max-w-\[1240px\]/, 'editorial hero uses a bounded responsive canvas');
+assert.match(hero, /lg:grid-cols-\[\.9fr_1\.1fr\]/, 'editorial hero balances the brand message with the ecosystem visual');
+assert.match(hero, /MillionsNest Hub/, 'hero visual must identify the ecosystem hub');
 assert.equal(hero.includes('xl:grid-cols-[1.08fr_.92fr]'), false, 'hero must no longer use the old split layout');
 assert.equal(hero.includes('<video'), false, 'visible redesign must stay lightweight without background video');
 
@@ -21,7 +21,9 @@ assert.match(navbar, /backdrop-blur-\[28px\]/, 'public navigation must use a rea
 assert.match(navbar, /backdrop-saturate-150/, 'public navigation glass must preserve saturation instead of reading as an opaque dark bar');
 
 assert.match(home, /ActionOsShowcase/, 'public home must lazy-load the real Action OS showcase');
-assert.match(hero, /#action-os-demo/, 'secondary hero CTA must lead directly to the current product demo');
+assert.match(hero, /href="#ecossistema"/, 'institutional primary action must reach the product catalog');
+assert.match(hero, /\/musicscale#musicscale-demo/, 'secondary action must open the MusicScale demonstration');
+assert.match(home, /<details open=\{expanded\}/, 'the detailed Action OS showcase is available on demand');
 assert.match(actionDemo, /type DemoDevice = "desktop" \| "tablet" \| "mobile"/, 'public demo must expose explicit desktop, tablet and mobile states');
 assert.match(actionDemo, /action_demo_lane_today/, 'public demo must show the Today action lane');
 assert.match(actionDemo, /action_demo_lane_changes/, 'public demo must show the Changes lane');
