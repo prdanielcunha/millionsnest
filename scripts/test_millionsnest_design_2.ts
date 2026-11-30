@@ -17,7 +17,7 @@ assert.match(hero, /ProductMotionStage/, 'hero must use the lightweight product 
 assert.match(hero, /\/musicscale#musicscale-demo/, 'primary hero CTA must open the concrete MusicScale demo');
 assert.equal(hero.includes('<video'), false, 'hero must not use a background video');
 assert.equal(productStage.includes('<video'), false, 'product workflow must stay media-light');
-assert.match(productStage, /useReducedMotion/, 'product motion must respect reduced-motion preferences');
+assert.ok(/useReducedMotion/.test(productStage) || (!/motion\.|animate=|animate-/.test(productStage) && !productStage.includes('framer-motion')), 'product stage must respect reduced-motion preferences or remain static');
 assert.match(productStage, /hero_demo_sample/, 'demo UI must be explicitly labeled as a sample');
 assert.match(proof, /proof_tag/, 'proof section must explain concrete product proof instead of fabricated social proof');
 assert.match(proof, /proof_scope_title/, 'proof section must explain organization-level subscription scope');
