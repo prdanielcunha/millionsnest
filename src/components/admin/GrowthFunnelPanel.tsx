@@ -37,6 +37,7 @@ type GrowthPayload = {
     growthEventsMatched: number;
     funnel: FunnelStep[];
     sourceBreakdown: GrowthSource[];
+    campaignBreakdown?: {source:string;sessions:number;trialClicks:number;signups:number;checkoutCompleted:number}[];
     sameSessionHomeToCheckout: {
       sessions: number;
       conversion: number | null;
@@ -46,6 +47,9 @@ type GrowthPayload = {
 };
 
 const sourceLabels: Record<string, string> = {
+  meta_leader:'Meta · organização da equipe',
+  meta_demo:'Meta · demonstração',
+  meta_team:'Meta · transformação',
   hero_primary: 'Hero principal',
   nav_product: 'Menu · MusicScale',
   nav_pricing: 'Menu · Planos',
@@ -223,6 +227,18 @@ export function GrowthFunnelPanel({
                 {item.value == null && <p className="mt-1 text-xs text-slate-400">Métrica indisponível</p>}
               </div>)}
             </div>
+          </div>
+          <div className="mt-6 rounded-2xl border border-white/[0.07] bg-[#05070B] p-5">
+            <h3 className="text-sm font-semibold text-white">Campanhas MusicScale — mensuração interna</h3>
+            <p className="mt-2 text-xs leading-relaxed text-[#8C97A7]">Links identificados e ações na mesma sessão; não incluem conversões posteriores em outro dispositivo ou sessão. Nenhum dado é enviado ao Meta.</p>
+            {(data?.summary.campaignBreakdown || []).length === 0
+              ? <p className="mt-4 text-xs text-slate-400">Nenhuma sessão de campanha identificada no período.</p>
+              : <div className="mt-4 space-y-3">{data!.summary.campaignBreakdown!.map(row=><div key={row.source} className="rounded-xl border border-white/10 p-4">
+                <h4 className="text-sm font-semibold text-slate-200">{sourceLabels[row.source] || row.source}</h4>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[['Visitas',row.sessions],['Cliques no teste',row.trialClicks],['Cadastros',row.signups],['Checkouts concluídos',row.checkoutCompleted]].map(([label,value])=><div key={label}><div className="text-xl font-semibold text-white">{value}</div><div className="text-xs text-slate-400">{label}</div></div>)}
+                </div>
+              </div>)}</div>}
           </div>
           <div className="mt-6 grid gap-5 lg:grid-cols-[1.45fr_.55fr]">
             <div className="rounded-2xl border border-white/[0.07] bg-[#05070B] p-5 md:p-6">

@@ -11,11 +11,11 @@ const copy = {
       ['Escalas sem retrabalho','Monte escalas, distribua funções, acompanhe confirmações e reúna a equipe.'],
       ['Repertório, cifras e letras','Encontre músicas, organize versões e tons, use a Biblioteca Viva e prepare o repertório da escala.'],
       ['Partituras e solos','Materiais por instrumento, partituras PDF em tela própria e tablaturas recolhíveis no trecho da cifra.'],
-      ['Ferramentas para tocar','Transposição, capotraste, pads, metrônomo e leitura focada para o momento do culto.'],
+      ['Ferramentas para tocar','Transposição, capotraste, pads, metrônomo, clipes musicais e leitura focada para o momento do culto.'],
       ['Preparação individual','Revise o repertório e os materiais do seu instrumento, com preparação offline e indicação de mudanças desde o ensaio.'],
       ['Inteligência para a liderança','Sugestões de formação, substitutos e tons com revisão do líder; importação assistida e gestão de pendências.']
     ],
-    availability:'Partituras, preparação offline, revisão de mudanças e sugestões avançadas estão em liberação. A disponibilidade dos recursos depende da versão e do plano.',
+    availability:'Preparação offline, revisão de mudanças e sugestões avançadas estão em liberação. A disponibilidade dos recursos depende da versão e do plano.',
     action:'Prepare seu próximo culto com MusicScale', button:'Começar meus 7 dias grátis', reassurance:'Sem cartão de crédito. Sem cobrança automática.'
   },
   en: {
@@ -26,11 +26,11 @@ const copy = {
       ['Rosters without rework','Build rosters, assign roles, track confirmations and bring your team together.'],
       ['Setlists, chords and lyrics','Find songs, organize versions and keys, use the Live Library and prepare your setlist.'],
       ['Sheet music and solos','Instrument materials, PDF sheet music in a dedicated reader and collapsible tabs within chord charts.'],
-      ['Tools for playing','Transposition, capo, pads, metronome and focused reading during the service.'],
+      ['Tools for playing','Transposition, capo, pads, metronome, music videos and focused reading during the service.'],
       ['Personal preparation','Review your setlist and instrument materials, with offline preparation and changes since rehearsal.'],
       ['Intelligence for leaders','Lineup, substitute and key suggestions with leader review; assisted imports and pending tasks.']
     ],
-    availability:'Sheet music, offline preparation, change review and advanced suggestions are being released. Feature availability depends on the version and plan.',
+    availability:'Offline preparation, change review and advanced suggestions are being released. Feature availability depends on the version and plan.',
     action:'Prepare your next service with MusicScale', button:'Start my 7 free days', reassurance:'No credit card. No automatic charge.'
   },
   es: {
@@ -41,11 +41,11 @@ const copy = {
       ['Escalas sin retrabajo','Crea escalas, distribuye funciones, sigue las confirmaciones y reúne al equipo.'],
       ['Repertorio, acordes y letras','Encuentra canciones, organiza versiones y tonos, utiliza Biblioteca Viva y prepara el repertorio.'],
       ['Partituras y solos','Materiales por instrumento, partituras PDF en un lector propio y tablaturas plegables dentro de los acordes.'],
-      ['Herramientas para tocar','Transposición, cejilla, pads, metrónomo y lectura enfocada durante el culto.'],
+      ['Herramientas para tocar','Transposición, cejilla, pads, metrónomo, videoclips y lectura enfocada durante el culto.'],
       ['Preparación individual','Revisa el repertorio y los materiales de tu instrumento, con preparación sin conexión y cambios desde el ensayo.'],
       ['Inteligencia para líderes','Sugerencias de formación, sustitutos y tonos con revisión del líder; importación asistida y tareas pendientes.']
     ],
-    availability:'Partituras, preparación sin conexión, revisión de cambios y sugerencias avanzadas están en proceso de lanzamiento. La disponibilidad depende de la versión y el plan.',
+    availability:'Preparación sin conexión, revisión de cambios y sugerencias avanzadas están en proceso de lanzamiento. La disponibilidad depende de la versión y el plan.',
     action:'Prepara tu próximo culto con MusicScale', button:'Empezar mis 7 días gratis', reassurance:'Sin tarjeta de crédito. Sin cobro automático.'
   }
 } as const;
