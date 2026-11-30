@@ -9,7 +9,7 @@ import { PRODUCT_CATALOG, getProductByLookupKey } from "../lib/pricingCatalog.js
 
 export function Pricing() {
   const { t, i18n } = useTranslation(['landing']);
-  const [isAnnual, setIsAnnual] = useState(true);
+  const [isAnnual, setIsAnnual] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
   
@@ -186,7 +186,7 @@ export function Pricing() {
           </motion.div>
 
           <p className="mt-4 text-xs text-[#A0A7B5]">
-            {t('pricing_trial_plan_note', 'O teste usa os recursos do plano escolhido. Limites específicos da avaliação aparecem em cada plano.')}
+            {t('pricing_trial_plan_note', 'Teste os recursos Pro por 7 dias, sem cartão nem cobrança automática. Escolha seu plano depois.')}
           </p>
 
           <motion.div 
@@ -219,7 +219,7 @@ export function Pricing() {
           </motion.div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6 max-w-7xl mx-auto relative mb-32">
+        <div className="grid md:grid-cols-3 gap-6 max-w-7xl mx-auto relative mb-12">
           {/* STARTER */}
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
@@ -450,6 +450,7 @@ export function Pricing() {
         </div>
 
         {/* PREMIUM SERVICES */}
+        <details className="mx-auto mt-12 max-w-5xl rounded-2xl border border-white/10 p-4 sm:p-6"><summary className="cursor-pointer text-sm font-semibold text-slate-300">{t('growth_optional_services')}</summary>
         <div className="max-w-5xl mx-auto mt-20 pt-20 border-t border-white/5 relative">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <motion.h3 
@@ -592,8 +593,9 @@ export function Pricing() {
           </div>
         </div>
 
+        </details>
         {/* CONCLUSÃO */}
-        <div className="max-w-3xl mx-auto mt-32 text-center relative z-10 pb-16">
+        <div className="max-w-3xl mx-auto mt-12 text-center relative z-10 pb-16">
            <h3 className="text-xl md:text-2xl font-light tracking-tight text-[#F5F7FA] mb-4">
              {t('pricing_conclusion_title')}
            </h3>

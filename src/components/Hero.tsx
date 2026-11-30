@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, CreditCard, Languages, ShieldCheck, Sparkles, Workflow } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation, Trans } from 'react-i18next';
+import { MillionsNestLogo } from "./MillionsNestLogo.js";
 import { ProductMotionStage } from "./ProductMotionStage.js";
 import { trackHomeMusicScaleInterest } from "../lib/publicFunnelAnalytics.js";
 
@@ -19,14 +20,15 @@ export function Hero() {
   return (
     <section className="relative overflow-hidden bg-[#030406] pb-24 pt-32 sm:pt-36 md:pb-32 md:pt-40">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-x-0 top-0 h-[680px] bg-[radial-gradient(ellipse_at_top,rgba(43,133,235,.22),rgba(5,5,5,0)_62%)]" />
-        <div className="absolute left-[8%] top-40 h-72 w-72 rounded-full bg-[#6E56CF]/10 blur-[120px]" />
+        <div className="absolute inset-x-0 top-0 h-[680px] bg-[radial-gradient(ellipse_at_top,rgba(104,54,255,.20),rgba(5,5,5,0)_62%)]" />
+        <div className="absolute left-[8%] top-40 h-72 w-72 rounded-full bg-[#7137FF]/15 blur-[120px]" />
         <div className="absolute right-[6%] top-24 h-96 w-96 rounded-full bg-[#2B85EB]/10 blur-[150px]" />
         <div className="absolute inset-0 opacity-[0.22]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px)', backgroundSize: '64px 64px', maskImage: 'linear-gradient(to bottom,black 0%,black 58%,transparent 88%)' }} />
       </div>
 
       <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-6">
         <div className="mx-auto max-w-5xl text-center">
+          <MillionsNestLogo markOnly className="mx-auto mb-5 h-16 w-16" />
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -41,12 +43,12 @@ export function Hero() {
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.62, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
-            className="mx-auto mt-7 max-w-5xl text-[3.35rem] font-semibold leading-[0.93] tracking-[-0.065em] text-white sm:text-7xl md:text-8xl lg:text-[6.5rem]"
+            className="mx-auto mt-7 max-w-5xl text-[2.7rem] font-semibold leading-[0.93] tracking-[-0.065em] text-white sm:text-7xl md:text-8xl lg:text-[6.5rem]"
           >
             <Trans
               i18nKey="landing:hero_title"
               components={{
-                1: <span className="bg-gradient-to-r from-white via-[#C9DEFF] to-[#73B4FF] bg-clip-text text-transparent" />
+                1: <span className="bg-gradient-to-r from-white via-[#C9DEFF] to-[#A998FF] bg-clip-text text-transparent" />
               }}
             />
           </motion.h1>
