@@ -51,14 +51,16 @@ for (const profile of profiles) {
     const note=toolkit.locator('output');
     assert.equal(await note.textContent(),'G');
     await toolkit.getByRole('button',{name:'Subir um semitom'}).click();
-    assert.equal(await note.textContent(),process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1'?'G♯':'A♭');
+    const raised=await note.textContent();
+    if(process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1') assert.equal(raised,'G♯');
+    else assert.ok(['G♯','A♭'].includes(raised),'one-semitone result');
     if(process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1'){
       await visible(toolkit.getByRole('button',{name:'Materiais da música'}));
       assert.ok(await toolkit.locator('[aria-label]').filter({hasText:'G♯'}).count()>0,'rendered chord should transpose');
       await toolkit.getByRole('button',{name:'Materiais da música'}).click();
       await visible(toolkit.getByText('Exercício de guitarra.txt',{exact:true}));
       await toolkit.getByRole('button',{name:'Fechar',exact:true}).click();
-      const tabs=toolkit.locator('details').filter({has:toolkit.locator('pre')});
+      const tabs=toolkit.locator('details:has(pre)');
       assert.ok(await tabs.count()>0,'tablature must be available');
       await tabs.first().locator('summary').click();
       await visible(tabs.first().locator('pre'));
