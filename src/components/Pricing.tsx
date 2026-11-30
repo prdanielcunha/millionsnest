@@ -129,12 +129,12 @@ export function Pricing() {
   ];
 
   return (
-    <section id="precos" className="py-24 md:py-32 bg-[#050505] relative overflow-hidden">
+    <section id="precos" className="py-10 md:py-16 bg-[#050505] relative overflow-hidden">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-[400px] bg-[#2B85EB]/5 rounded-[100%] blur-[100px] md:blur-[120px] pointer-events-none transform-gpu" />
 
       <div className="max-w-7xl mx-auto px-6 relative z-10">
         
-        <div className="text-center max-w-2xl mx-auto mb-16">
+        <div className="text-center max-w-2xl mx-auto mb-5">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             whileInView={{ opacity: 1, scale: 1 }}
@@ -410,7 +410,8 @@ export function Pricing() {
         </div>
 
         {/* COMPARAÇÃO DETALHADA */}
-        <div className="max-w-5xl mx-auto mt-20 pt-20 border-t border-white/5 relative z-10 hidden md:block">
+        <details className="max-w-5xl mx-auto mt-8 rounded-2xl border border-white/10 p-4 sm:p-6"><summary className="cursor-pointer text-sm font-semibold text-slate-200">{t('pricing_compare_title')}</summary>
+        <div className="mt-5 relative z-10">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <h3 className="text-2xl md:text-3xl font-semibold tracking-tight text-[#F5F7FA] mb-4">
               {t('pricing_compare_title')}
@@ -420,8 +421,8 @@ export function Pricing() {
             </p>
           </div>
           
-          <div className="overflow-x-auto rounded-3xl border border-white/10 bg-[#0B0F19]/50 backdrop-blur-md">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0B0F19]/50 backdrop-blur-md">
+            <table className="min-w-[660px] w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-white/10 relative">
                   <th className="py-5 px-6 text-[#A0A7B5] font-semibold w-2/5 text-xs uppercase tracking-widest">{t('pricing_compare_main_features')}</th>
@@ -449,6 +450,7 @@ export function Pricing() {
           </div>
         </div>
 
+        </details>
         {/* PREMIUM SERVICES */}
         <details className="mx-auto mt-12 max-w-5xl rounded-2xl border border-white/10 p-4 sm:p-6"><summary className="cursor-pointer text-sm font-semibold text-slate-300">{t('growth_optional_services')}</summary>
         <div className="max-w-5xl mx-auto mt-20 pt-20 border-t border-white/5 relative">

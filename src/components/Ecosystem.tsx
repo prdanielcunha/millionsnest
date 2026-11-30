@@ -13,7 +13,7 @@ function ProductIcon({ app }: { app: EcosystemApp }) {
   }
   if (app.id === "nestlocal") return <MapPin className="h-5 w-5" />;
   if (app.id === "nestjourney") return <Route className="h-5 w-5" />;
-  return <img src="/LogoIconMusicScale-1.png" alt="" aria-hidden="true" className="h-6 w-6 object-contain" />;
+  return <img src="/brand/musicscale/v1/mark-192.png" alt="" aria-hidden="true" className="h-6 w-6 object-contain" />;
 }
 
 function ProductPreview({ appId }: { appId: string }) {
@@ -112,13 +112,13 @@ export function Ecosystem() {
   };
 
   return (
-    <section id="ecossistema" className="relative overflow-hidden border-b border-white/[0.06] bg-[#070A10] py-24 md:py-32">
+    <section id="ecossistema" className="scroll-mt-24 relative overflow-hidden border-b border-white/[0.06] bg-[#070A10] py-12 md:py-16">
       <div className="absolute left-1/2 top-1/3 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-[#2B85EB]/[0.05] blur-[140px]" />
       <div className="relative z-10 mx-auto max-w-7xl px-6">
         <div className="grid gap-8 lg:grid-cols-[1fr_.55fr] lg:items-end">
           <div className="max-w-4xl">
             <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6EAFFF]">{t("eco_tag")}</div>
-            <h2 className="mt-5 text-4xl font-semibold leading-[1.02] tracking-[-0.05em] text-white md:text-6xl">
+            <h2 className="mt-5 text-3xl font-semibold leading-[1.05] tracking-[-0.045em] text-white md:text-5xl">
               <Trans i18nKey="landing:eco_title" components={{ 1: <span className="text-[#8D98A8]" /> }} />
             </h2>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[#8792A1]">{t("eco_desc")}</p>
@@ -141,11 +141,11 @@ export function Ecosystem() {
               if (activeProduct.id === "musicscale") trackHomeMusicScaleInterest("ecosystem_live");
               if (activeProduct.landingRoute) navigate(activeProduct.landingRoute);
             }}
-            className="group relative mt-14 w-full overflow-hidden rounded-[30px] border border-[#2B85EB]/25 bg-[#0A1019] p-4 text-left shadow-[0_35px_90px_rgba(0,0,0,0.28)] transition hover:border-[#2B85EB]/45 sm:p-5"
+            className="group relative mt-8 w-full overflow-hidden rounded-[30px] border border-[#2B85EB]/25 bg-[#0A1019] p-4 text-left shadow-[0_35px_90px_rgba(0,0,0,0.28)] transition hover:border-[#2B85EB]/45 sm:p-5"
           >
             <div className="absolute right-[-10%] top-[-30%] h-96 w-96 rounded-full bg-[#2B85EB]/15 blur-[110px]" />
             <div className="relative grid gap-5 lg:grid-cols-[.72fr_1.28fr] lg:items-stretch">
-              <div className="flex min-h-[330px] flex-col p-3 sm:p-5">
+              <div className="flex min-h-[210px] flex-col p-3 sm:p-5">
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#2B85EB]/20 bg-[#2B85EB]/10 text-[#7BB8FF]">
                     <ProductIcon app={activeProduct} />
@@ -156,7 +156,7 @@ export function Ecosystem() {
                   </span>
                 </div>
 
-                <div className="mt-auto max-w-2xl pt-14">
+                <div className="mt-auto max-w-2xl pt-6">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#687384]">{t("eco_live_label")}</div>
                   <h3 className="mt-3 text-4xl font-semibold tracking-[-0.04em] text-white">{activeProduct.name}</h3>
                   <p className="mt-4 text-base leading-relaxed text-[#8B96A6] md:text-lg">{t(descriptionKey[activeProduct.id], activeProduct.description)}</p>

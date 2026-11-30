@@ -14,3 +14,18 @@ assert.match(read('src/components/MusicScaleGrowthShowcase.tsx'),/setOffset/);
 assert.match(read('src/components/MusicScaleGrowthShowcase.tsx'),/Partituras e solos/);
 assert.match(read('src/components/MusicScaleGrowthShowcase.tsx'),/estão em liberação/);
 console.log('PASS trial-first growth landing');
+
+// Editorial redesign: one clear hero, no heavy legacy mockup, fewer duplicate sections.
+const landing=read('src/pages/MusicScaleLanding.tsx');
+const home=read('src/pages/Home.tsx');
+const hero=read('src/components/Hero.tsx');
+assert.match(landing,/id="music-hero-title"/);
+assert.match(landing,/<RepertoireVisual hero \/>/);
+assert.equal(landing.includes('src="/telas.png"'),false);
+assert.match(landing,/musicscale:editorial_trial/);
+assert.match(landing,/<details/);
+assert.ok(home.indexOf('<Ecosystem />') < home.indexOf('<Problem />'));
+assert.match(hero,/href="#ecossistema"/);
+assert.match(read('src/components/ProductMotionStage.tsx'),/MillionsNestLogo markOnly/);
+assert.match(read('src/components/Pricing.tsx'),/<details[\s\S]*?pricing_compare_title/);
+console.log('PASS compact editorial heroes, catalog-first layout, and optional details');
