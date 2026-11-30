@@ -183,6 +183,16 @@ export const ECOSYSTEM_APPS: EcosystemApp[] = [
   }
 ];
 
+/** Public commercial portfolio. Legacy catalog entries remain available for existing
+ * organizations, support, entitlements and billing, but are not promoted. */
+export const PUBLIC_PRODUCT_IDS = ['musicscale', 'nestfinance', 'nestjourney'] as const;
+export function getPublicProductApps(): EcosystemApp[] {
+  return PUBLIC_PRODUCT_IDS.flatMap(id => {
+    const app = ECOSYSTEM_APPS.find(item => item.id === id);
+    return app ? [app] : [];
+  });
+}
+
 export function getAvailableApps(_installedAppIds: string[]): EcosystemApp[] {
   return [...ECOSYSTEM_APPS].sort((a, b) => (a.order || 99) - (b.order || 99));
 }

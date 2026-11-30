@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { getPublicProductApps, getEcosystemApp } from '../src/lib/apps.js';
 
 const apps = readFileSync('src/lib/apps.ts', 'utf8');
 const ecosystem = readFileSync('src/components/Ecosystem.tsx', 'utf8');
@@ -21,7 +22,17 @@ for (const staleId of ['services', 'cells', 'members']) {
 }
 
 assert.match(ecosystem, /ECOSYSTEM_APPS/, 'public ecosystem section must use the canonical app catalog');
-assert.match(ecosystem, /nestlocal/, 'NestLocal must be visible in the public ecosystem');
+assert.deepEqual(getPublicProductApps().map(app=>app.id), ['musicscale','nestfinance','nestjourney']);
+assert.ok(getEcosystemApp('nestlocal'), 'legacy catalog must remain available for existing users');
+assert.doesNotMatch(ecosystem, /nestlocal/i, 'NestLocal must not appear in the public portfolio');
+assert.match(ecosystem, /getPublicProductApps/);
+assert.doesNotMatch(readFileSync('src/components/ProductMotionStage.tsx','utf8'), /nestlocal/i);
+assert.match(readFileSync('src/components/Footer.tsx','utf8'), /getPublicProductApps/);
+for (const language of ['pt','en','es']) {
+  const source=readFileSync('src/packages/i18n/locales/'+language+'.ts','utf8');
+  const landing=source.slice(source.indexOf('\n  landing: {'),source.indexOf('\n  musicscale: {')>source.indexOf('\n  landing: {')?source.indexOf('\n  musicscale: {'):source.length);
+  assert.doesNotMatch(landing.match(/^    (?:eco_desc|eco_feat3_title|editorial_desc|hero_desc):.*$/gm)?.join('\n')||'', /NestLocal/i);
+}
 assert.match(ecosystem, /nestjourney/, 'NestJourney must be visible in the public ecosystem');
 
 for (const fabricatedMarker of ['+250', 'Marcos Paulo', 'Sarah Fernandes', 'Pr. Diego Silva', 'unsplash.com']) {
