@@ -13,6 +13,9 @@ export const PUBLIC_HOME_MUSICSCALE_INTEREST_SOURCES = [
 export type PublicHomeMusicScaleInterestSource =
   typeof PUBLIC_HOME_MUSICSCALE_INTEREST_SOURCES[number];
 
+export const PUBLIC_MUSIC_SCALE_CAMPAIGNS = ['meta_leader','meta_demo','meta_team'] as const;
+export type PublicMusicScaleCampaign = typeof PUBLIC_MUSIC_SCALE_CAMPAIGNS[number];
+
 export type PublicHomeAnalyticsPayload =
   | {
       event: 'home_view';
@@ -22,7 +25,8 @@ export type PublicHomeAnalyticsPayload =
       event: 'musicscale_interest';
       sessionId: string;
       source: PublicHomeMusicScaleInterestSource;
-    };
+    }
+  | {event:'sales_campaign_view';sessionId:string;source:PublicMusicScaleCampaign};
 
 const SESSION_ID_PATTERN = /^[a-zA-Z0-9_-]{12,128}$/;
 
@@ -79,6 +83,13 @@ export function parsePublicHomeAnalyticsPayload(
     };
   }
 
+  if (event === 'sales_campaign_view') {
+    if (!hasExactKeys(input,['event','sessionId','source'])) return null;
+    const source=input.source;
+    if (typeof source !== 'string' || !PUBLIC_MUSIC_SCALE_CAMPAIGNS.includes(source as PublicMusicScaleCampaign)) return null;
+    return {event,sessionId,source:source as PublicMusicScaleCampaign};
+  }
+
   return null;
 }
 
@@ -94,6 +105,11 @@ export function toPublicHomeAnalyticsDocument(
       app: 'millionsnest_core',
       metadata: { page: 'home' },
     };
+  }
+
+  if (payload.event === 'sales_campaign_view') {
+    return {eventType:'app_usage',organizationId:'none',userId:'none',sessionId:payload.sessionId,app:'musicscale',
+      metadata:{action:'sales_campaign_view',source:payload.source}};
   }
 
   return {
