@@ -6,17 +6,8 @@ import {
   ChevronRight,
   CircleHelp,
   Clock3,
-  GripVertical,
-  Headphones,
   MapPin,
-  Music2,
-  Pause,
-  Play,
   Plus,
-  SlidersHorizontal,
-  Sparkles,
-  UsersRound,
-  Volume2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AuthenticRepertoire, AuthenticTeam, AuthenticPerformance, AuthenticDashboard } from "./MusicScaleAuthenticPreview.js";

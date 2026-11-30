@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { AuthenticDashboard } from "./MusicScaleAuthenticPreview.js";
-import { ArrowUpRight, BarChart3, Network, Route, Sparkles, UsersRound } from "lucide-react";
+import { ArrowUpRight, BarChart3, Network, Route, Sparkles } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ECOSYSTEM_APPS, getPublicProductApps, type EcosystemApp } from "../lib/apps.js";

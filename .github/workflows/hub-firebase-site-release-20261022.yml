@@ -1,3 +1,4 @@
+# MusicScale authentic public previews: exact revision Hosting release.
 # Public portfolio focus: MusicScale, NestFinance, NestJourney.
 # Editorial release: approved product icon catalog regression fixed.
 # Editorial public pages release — 2026-11-30; exact revision deployment marker.
@@ -23,7 +24,7 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout exact approved revision
@@ -140,3 +141,17 @@ jobs:
 # Publish official Connect public support entry after its verified release, 2026-10-23.
 
 # Publish canonical people contacts and reversible account links, 2026-11-03.
+
+      - name: Verify actual public product previews in real browsers
+        run: |
+          mkdir -p "$RUNNER_TEMP/mn-browser"
+          npm install --prefix "$RUNNER_TEMP/mn-browser" --no-save --no-audit --no-fund playwright@1.51.1
+          cp scripts/smoke_public_growth.mjs "$RUNNER_TEMP/mn-browser/"
+          "$RUNNER_TEMP/mn-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+          SMOKE_ARTIFACT_DIR="$GITHUB_WORKSPACE/browser-smoke-artifacts" node "$RUNNER_TEMP/mn-browser/smoke_public_growth.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: authentic-public-preview-browser-evidence
+          path: browser-smoke-artifacts/
+          retention-days: 3
