@@ -38,3 +38,15 @@ assert.doesNotMatch(preview,/firebase|fetch\(|useAuth|useApi|localStorage|sessio
 assert.match(read('src/components/MusicScaleGuidedDemo.tsx'),/LocalRepertoire/);
 assert.match(read('src/components/MusicScaleGrowthShowcase.tsx'),/LocalPerformance offset=\{offset\}/);
 console.log('PASS source-based demos use pure renderer and local state');
+
+import { transposeChordDocument, transposeChordWithPreference } from '../src/components/product-preview/musicscale/utils/chordEngine.js';
+import { transposeAsciiTab } from '../src/components/product-preview/musicscale/utils/tablatureTranspose.js';
+const transposed=transposeChordDocument('G    D/F#\nUma nova canção eu vou cantar\nEm   C','G','A').chords;
+assert.match(transposed,/A\s+E\/G#/);
+assert.match(transposed,/Uma nova canção eu vou cantar/);
+assert.equal(transposeChordWithPreference('G',1,true),'Ab');
+assert.equal(transposeAsciiTab('e|--3-5-7--|\nB|----------|\nG|----------|\nD|----------|\nA|----------|\nE|----------|',2,{tuning:['E4','B3','G3','D3','A2','E2']}).status,'transposed');
+assert.match(preview,/transposeChordDocument\(text,'G',key\)/);
+assert.match(read('src/components/Ecosystem.tsx'),/FinanceProductPreview/);
+assert.match(read('src/components/Ecosystem.tsx'),/JourneyProductPreview/);
+console.log('PASS app chord and tab engines, original lyrics preserved, source-based portfolio');

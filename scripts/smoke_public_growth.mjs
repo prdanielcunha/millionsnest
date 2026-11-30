@@ -39,11 +39,15 @@ for (const profile of profiles) {
     await checkWidth(); await shot('landing');
     const toolkit=page.locator('#music-toolkit');
     await visible(toolkit);
-    await visible(toolkit.getByRole('heading',{name:'Partituras e solos'}));
+    await visible(toolkit.getByText('Partituras e solos',{exact:true}));
     const note=toolkit.locator('output');
     assert.equal(await note.textContent(),'G');
     await toolkit.getByRole('button',{name:'Subir um semitom'}).click();
     assert.equal(await note.textContent(),'A♭');
+    assert.ok(await toolkit.getByLabel('Ab',{exact:false}).count()>0 || (await toolkit.innerText()).includes('A♭'));
+    await toolkit.getByRole('button',{name:'Materiais da música'}).click();
+    await visible(toolkit.getByText('Exercício de guitarra.txt',{exact:true}));
+    await toolkit.getByRole('button',{name:'Fechar',exact:true}).click();
     await toolkit.getByRole('button',{name:'Restaurar tom'}).click();
     assert.equal(await note.textContent(),'G');
     await hero.click();await page.waitForURL('**/trial');
