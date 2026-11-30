@@ -164,9 +164,10 @@ jobs:
         run: npx tsx scripts/test_admin_growth_funnel_contract.ts
 
       - name: MusicScale sales truth and i18n contract
-        run: npx tsx scripts/test_musicscale_sales_truth.ts
-        run: npx tsx scripts/test_nestfinance_approved_brand.ts
-        run: npx tsx scripts/test_growth_landing_20261130.ts
+        run: |
+          npx tsx scripts/test_musicscale_sales_truth.ts
+          npx tsx scripts/test_nestfinance_approved_brand.ts
+          npx tsx scripts/test_growth_landing_20261130.ts
 
       - name: Security governance contract
         run: npx tsx scripts/test_millionsnest_security_governance_p0.ts
