@@ -93,7 +93,8 @@ export function Ecosystem() {
   const { t } = useTranslation(["landing"]);
   const navigate = useNavigate();
   const products = ECOSYSTEM_APPS.filter(app => publicProductIds.has(app.id));
-  const activeProduct = products.find(app => app.status === "active");
+  const activeProducts = products.filter(app => app.status === "active");
+  const activeProduct = activeProducts.find(app => app.id === "musicscale") || activeProducts[0];
   const futureProducts = products.filter(app => app.status !== "active");
   const connect = ECOSYSTEM_APPS.find(app => app.id === "connect");
 
@@ -177,6 +178,17 @@ export function Ecosystem() {
           </motion.button>
         )}
 
+        {activeProducts.filter(app => app.id !== activeProduct?.id).map(app => (
+          <a key={app.id} href={app.landingRoute || app.url} className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-[#101827] p-5 hover:border-[#6EAFFF]/50">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/5"><ProductIcon app={app} /></div>
+            <div className="min-w-0 flex-1"><div className="text-xs text-[#A8B6C9]">{t(app.badgeLabelKey || "ecosystem_status_live")}</div><h3 className="mt-1 text-lg font-semibold text-white">{app.name}</h3><p className="mt-1 text-sm text-slate-300">{t(descriptionKey[app.id], app.description)}</p></div>
+            <span className="text-sm font-semibold text-[#8BC1FF]">{t("growth_product_link")} <ArrowUpRight className="inline h-4 w-4" /></span>
+          </a>
+        ))}
+        <div className="mt-6 rounded-2xl border border-white/10 p-5">
+          <h3 className="text-base font-semibold text-white">{t("growth_free_title")}</h3>
+          <a href="https://nesttuner.millionsnest.com/" className="mt-3 flex flex-wrap items-center gap-4 rounded-xl bg-[#101827] p-4 hover:bg-[#17243A]"><div className="min-w-0 flex-1"><span className="font-semibold text-white">NestTuner</span><p className="mt-1 text-sm text-slate-300">{t("growth_tuner_desc")}</p></div><span className="text-sm font-semibold text-[#8BC1FF]">{t("growth_tuner_open")} <ArrowUpRight className="inline h-4 w-4" /></span></a>
+        </div>
         <div className="mt-5">
           <div className="mb-4 flex items-center justify-between gap-4">
             <div>

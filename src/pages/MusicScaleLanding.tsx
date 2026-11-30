@@ -7,7 +7,7 @@ import { MusicScaleGuidedDemo } from "../components/MusicScaleGuidedDemo.js";
 import { Footer } from "../components/Footer.js";
 import { SalesChat } from "../components/SalesChat.js";
 import { Pricing } from "../components/Pricing.js";
-import { Play, CheckCircle2, CalendarDays, Music, Bell, Library, Mic2, Instagram, ArrowRight, XCircle, LayoutDashboard, ChevronRight, ChevronDown } from "lucide-react";
+import { Play, CheckCircle2, CalendarDays, Music, Bell, Library, Mic2, ArrowRight, XCircle, LayoutDashboard, ChevronRight, ChevronDown } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext.js";
 import { useOrganization } from "../contexts/OrganizationContext.js";
 import { isSubscriptionValid } from "../lib/subscriptionHelpers.js";
@@ -39,8 +39,8 @@ const FAQItem = ({ question, answer }: { question: string, answer: string }) => 
   return (
     <div className="border border-white/10 rounded-2xl bg-[#0B0F19] overflow-hidden transition-colors hover:border-white/20">
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-6 py-5 flex items-center justify-between text-left focus:outline-none"
+        onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen}
+        className="w-full px-6 py-5 flex items-center justify-between text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8BC1FF]"
       >
         <span className="text-lg font-medium text-white pr-4">{question}</span>
         <ChevronDown className={`w-5 h-5 text-[#A0A7B5] transition-transform duration-300 shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
@@ -103,12 +103,12 @@ export function MusicScaleLanding() {
     });
   };
 
-  const handleChoosePlan = () => {
+  const handleStartTrial = () => {
     analytics.track('trial_cta_clicked', {
       app: 'musicscale',
       userId: user?.uid,
       organizationId: organization?.id,
-      metadata: { action: 'choose_plan', source: 'sales_landing_primary' }
+      metadata: { action: 'start_trial', source: 'sales_landing_primary' }
     });
 
     sessionStorage.removeItem("purchase_intent");
@@ -141,7 +141,7 @@ export function MusicScaleLanding() {
       <Navbar />
 
       {/* Hero Section */}
-      <section className="relative pt-32 pb-20 lg:pt-48 lg:pb-32 px-6 overflow-hidden">
+      <section className="relative pt-24 pb-12 lg:pt-36 lg:pb-20 px-5 sm:px-6 overflow-hidden">
         {/* Glow Effects */}
         <div className="absolute top-[-20%] left-1/2 -translate-x-1/2 w-[800px] md:w-[1200px] h-[600px] bg-[#2B85EB] opacity-[0.12] blur-[150px] rounded-full pointer-events-none" />
         <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#2B85EB]/30 to-transparent opacity-50" />
@@ -152,7 +152,7 @@ export function MusicScaleLanding() {
             <motion.div 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2B85EB]/10 border border-[#2B85EB]/20 text-[#2B85EB] text-xs font-semibold tracking-widest uppercase mb-10 shadow-[0_0_20px_rgba(43,133,235,0.1)] backdrop-blur-sm"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2B85EB]/10 border border-[#2B85EB]/20 text-[#2B85EB] text-xs font-semibold tracking-widest uppercase mb-5 shadow-[0_0_20px_rgba(43,133,235,0.1)] backdrop-blur-sm"
             >
               {t('musicscale:hero_badge', 'MusicScale by MillionsNest')}
             </motion.div>
@@ -161,7 +161,7 @@ export function MusicScaleLanding() {
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
-              className="mb-8"
+              className="mb-4"
             >
               <MusicScaleLogo className="scale-110" />
             </motion.div>
@@ -170,7 +170,7 @@ export function MusicScaleLanding() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
-              className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tight mb-8 max-w-5xl bg-clip-text text-transparent bg-gradient-to-b from-white to-white/70"
+              className="text-[clamp(2.45rem,6vw,5.4rem)] leading-[1.04] font-bold tracking-tight mb-5 max-w-5xl bg-clip-text text-transparent bg-gradient-to-b from-white to-white/70"
             >
               <Trans i18nKey="musicscale:hero_title" components={{ 1: <span className="text-[#2B85EB] drop-shadow-[0_0_20px_rgba(43,133,235,0.3)]" /> }}>
                 O fim das escalas perdidas no <span className="text-[#2B85EB] drop-shadow-[0_0_20px_rgba(43,133,235,0.3)]">WhatsApp</span>.
@@ -181,7 +181,7 @@ export function MusicScaleLanding() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 }}
-              className="text-xl md:text-2xl text-[#A0A7B5] mb-8 max-w-3xl leading-relaxed font-light"
+              className="text-base md:text-xl text-[#C0CAD9] mb-6 max-w-3xl leading-relaxed font-light"
             >
               {t('musicscale:hero_subtitle', 'Escalas, repertório, confirmações, notificações e preparação do culto em uma experiência premium para ministérios de louvor.')}
             </motion.p>
@@ -205,7 +205,7 @@ export function MusicScaleLanding() {
                 </button>
               ) : (
                 <button 
-                  onClick={handleChoosePlan}
+                  onClick={handleStartTrial}
                   className="group relative w-full sm:w-auto px-8 py-4 bg-[#2B85EB] text-white text-lg font-bold rounded-2xl shadow-[0_0_40px_rgba(43,133,235,0.4)] hover:shadow-[0_0_60px_rgba(43,133,235,0.6)] transition-all overflow-hidden"
                 >
                   <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-in-out" />
@@ -232,7 +232,7 @@ export function MusicScaleLanding() {
                 transition={{ delay: 0.5 }}
                 className="mt-4 text-sm text-[#A0A7B5]"
               >
-                {t('musicscale:trial_microcopy', 'Escolha seu plano e teste por 7 dias. Starter e Advanced mantêm seus próprios limites; no teste Pro, a Biblioteca Viva permite até 20 importações. Pro pago é ilimitado.')}
+                {t('musicscale:trial_microcopy', 'Teste os recursos Pro por 7 dias, sem cartão e sem cobrança automática. Escolha seu plano depois.')}
               </motion.p>
             )}
 
@@ -244,7 +244,7 @@ export function MusicScaleLanding() {
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35 }}
-              className="mt-10 px-5 py-3 rounded-2xl bg-gradient-to-r from-[#2B85EB]/10 via-[#2B85EB]/5 to-transparent border border-[#2B85EB]/30 max-w-2xl flex items-center gap-3.5 backdrop-blur-md"
+              className="mt-5 px-5 py-3 rounded-2xl bg-gradient-to-r from-[#2B85EB]/10 via-[#2B85EB]/5 to-transparent border border-[#2B85EB]/30 max-w-2xl flex items-center gap-3.5 backdrop-blur-md"
             >
               <div className="w-2.5 h-2.5 rounded-full bg-[#2B85EB] animate-pulse flex-shrink-0" />
               <div className="text-left">
@@ -261,7 +261,7 @@ export function MusicScaleLanding() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.6 }}
-              className="mt-12 flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm text-[#A0A7B5] font-medium"
+              className="mt-6 flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm text-[#A0A7B5] font-medium"
             >
               {[
                 t('musicscale:hero_benefit_1', 'Escalas inteligentes'),
@@ -284,7 +284,7 @@ export function MusicScaleLanding() {
           initial={{ opacity: 0, y: 60 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5, duration: 1, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-6xl mx-auto mt-24 relative z-10 perspective-1000"
+          className="max-w-6xl mx-auto mt-10 relative z-10 perspective-1000"
         >
           {/* Background Grid Pattern */}
           <div className="absolute inset-[-100px] bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCI+PHBhdGggZD0iTTAgMGg0MHY0MEgwem0yMCAyMGMwLTExLjA0NiA4Ljk1NC0yMCAyMC0yMHY0MGMtMTEuMDQ2IDAtMjAtOC45NTQtMjAtMjB6bS0yMCAwYzAtMTEuMDQ2IDguOTU0LTIwIDIwLTIwdjQwQzguOTU0IDQwIDAgMzEuMDQ2IDAgMjB6IiBmaWxsPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMDMpIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiLz48L3N2Zz4=')] opacity-30 pointer-events-none" />
@@ -356,7 +356,7 @@ export function MusicScaleLanding() {
       </section>
 
       {/* Do Caos ao Controle */}
-      <section className="py-32 relative border-y border-white/5 overflow-hidden">
+      <section className="py-16 md:py-24 relative border-y border-white/5 overflow-hidden">
         <div className="absolute inset-0 bg-[#0B0F19] z-0" />
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-[#2B85EB]/5 blur-[120px] rounded-full pointer-events-none z-0" />
         
@@ -433,7 +433,7 @@ export function MusicScaleLanding() {
                </button>
              ) : (
                <button 
-                 onClick={handleChoosePlan}
+                 onClick={handleStartTrial}
                  className="group relative px-8 py-4 bg-white/5 border border-white/10 text-white text-lg font-semibold rounded-2xl hover:bg-white/10 transition-all shadow-[0_0_20px_rgba(255,255,255,0.02)] flex items-center justify-center gap-3 backdrop-blur-md"
                >
                  {t('musicscale:chaos_cta', 'Quero organizar minha próxima escala')}
@@ -445,7 +445,7 @@ export function MusicScaleLanding() {
       </section>
 
       {/* App em Ação Demo */}
-      <section id="musicscale-demo" className="py-32 relative">
+      <section id="musicscale-demo" className="py-16 md:py-24 relative">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-20">
             <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
@@ -473,7 +473,7 @@ export function MusicScaleLanding() {
       </section>
 
       {/* Product Bento Grid Premium */}
-      <section className="py-32 bg-[#0B0F19] border-y border-white/5 relative overflow-hidden">
+      <section className="py-16 md:py-24 bg-[#0B0F19] border-y border-white/5 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-6 relative z-10">
           <div className="text-center mb-20">
             <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
@@ -593,8 +593,16 @@ export function MusicScaleLanding() {
         </div>
       </section>
 
+      {import.meta.env.VITE_MUSICSCALE_SCORE_MATERIALS_READY === 'true' && (
+        <section className="mx-auto max-w-5xl px-5 pb-12">
+          <div className="rounded-3xl border border-white/10 bg-[#101827] p-6">
+            <h2 className="text-2xl font-semibold text-white">{t('musicscale:growth_materials_title')}</h2>
+            <p className="mt-3 text-slate-300">{t('musicscale:growth_materials_desc')}</p>
+          </div>
+        </section>
+      )}
       {/* Brand Logo Section */}
-      <section className="py-40 px-6 relative overflow-hidden bg-[#050505]">
+      <section className="py-16 md:py-24 px-6 relative overflow-hidden bg-[#050505]">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] opacity-[0.03] pointer-events-none flex items-center justify-center mix-blend-screen">
           <img src="/LogoIconMusicScale-1.png" alt="" className="w-full h-full object-contain blur-sm" />
         </div>
@@ -607,7 +615,7 @@ export function MusicScaleLanding() {
       </section>
 
       {/* Target Audience Segmented */}
-      <section className="py-32 bg-[#0B0F19] border-y border-white/5 relative">
+      <section className="py-16 md:py-24 bg-[#0B0F19] border-y border-white/5 relative">
         <div className="max-w-7xl mx-auto px-6 relative z-10">
           <div className="text-center mb-20">
             <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-6">
@@ -636,7 +644,7 @@ export function MusicScaleLanding() {
       </section>
 
       {/* Social Proof (Honest & Clean) */}
-      <section className="py-40 px-6 bg-[#050505] text-center relative overflow-hidden">
+      <section className="py-16 md:py-24 px-6 bg-[#050505] text-center relative overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom,_var(--tw-gradient-stops))] from-white/[0.03] via-[#050505] to-[#050505] pointer-events-none" />
         <div className="max-w-3xl mx-auto relative z-10">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-[#A0A7B5] text-xs font-semibold tracking-widest uppercase mb-10">
@@ -667,41 +675,7 @@ export function MusicScaleLanding() {
         </div>
       </section>
 
-      {/* Instagram Content Cards */}
-      <section className="py-32 bg-[#0B0F19] border-y border-white/5">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex flex-col md:flex-row items-center justify-between mb-20 gap-8">
-            <div className="text-center md:text-left">
-              <div className="flex items-center justify-center md:justify-start gap-4 mb-6">
-                 <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-yellow-500 via-pink-500 to-purple-600 flex items-center justify-center shadow-[0_0_20px_rgba(236,72,153,0.3)]">
-                   <Instagram className="w-6 h-6 text-white" />
-                 </div>
-                 <h2 className="text-4xl font-bold">{t('musicscale:instagram_title', 'Acompanhe no Instagram')}</h2>
-              </div>
-              <p className="text-xl text-[#A0A7B5] max-w-xl">{t('musicscale:instagram_subtitle', 'Siga nosso canal para atualizações e conteúdo exclusivo.')}</p>
-            </div>
-            <a href="https://instagram.com/musicscaleapp" target="_blank" rel="noopener noreferrer" className="px-8 py-4 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 transition-all font-semibold text-white flex items-center gap-2 shrink-0 backdrop-blur-md">
-              @musicscaleapp <ChevronRight className="w-5 h-5" />
-            </a>
-          </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {[
-              { label: t('musicscale:ig_cat_1', 'Bastidores'), color: 'from-[#2B85EB]/20' },
-              { label: t('musicscale:ig_cat_2', 'Novidades'), color: 'from-purple-500/20' },
-              { label: t('musicscale:ig_cat_3', 'Dicas para líderes'), color: 'from-green-500/20' },
-              { label: t('musicscale:ig_cat_4', 'Demonstrações'), color: 'from-orange-500/20' }
-            ].map((cat, i) => (
-              <div key={i} className={`aspect-[4/5] rounded-3xl bg-gradient-to-b ${cat.color} to-[#050505] border border-white/10 p-8 flex flex-col justify-end relative overflow-hidden group cursor-pointer hover:border-white/30 transition-all`}>
-                 <div className="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                 <span className="text-lg font-semibold text-white relative z-10 transform group-hover:translate-x-2 transition-transform duration-300 flex items-center gap-2">
-                   {cat.label} <ArrowRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
-                 </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
 
       {/* Guided onboarding & support — factual promises, plan-specific premium services remain separate */}
@@ -732,7 +706,7 @@ export function MusicScaleLanding() {
               <p className="font-semibold text-white">{t('musicscale:support_trial_title')}</p>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#AAB6C7]">{t('musicscale:support_trial_desc')}</p>
             </div>
-            <button onClick={handleChoosePlan} type="button" className="min-h-12 shrink-0 rounded-xl bg-[#2B85EB] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#4297F1]">
+            <button onClick={handleStartTrial} type="button" className="min-h-12 shrink-0 rounded-xl bg-[#2B85EB] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#4297F1]">
               {t('musicscale:support_cta')}
             </button>
           </div>
@@ -741,7 +715,7 @@ export function MusicScaleLanding() {
       </section>
 
       {/* FAQ Específico */}
-      <section className="py-32 bg-[#050505] relative border-t border-white/5">
+      <section className="py-16 md:py-24 bg-[#050505] relative border-t border-white/5">
         <div className="absolute top-0 right-1/4 w-[800px] h-[400px] bg-[#2B85EB]/5 blur-[120px] rounded-full pointer-events-none z-0" />
         <div className="max-w-4xl mx-auto px-6 relative z-10">
           <div className="text-center mb-16">
@@ -810,7 +784,7 @@ export function MusicScaleLanding() {
       </div>
 
       {/* Final CTA Premium */}
-      <section className="py-40 px-6 relative overflow-hidden bg-[#050505] border-t border-white/5">
+      <section className="py-16 md:py-24 px-6 relative overflow-hidden bg-[#050505] border-t border-white/5">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[600px] bg-[#2B85EB]/10 rounded-full blur-[150px] pointer-events-none" />
         <div className="max-w-4xl mx-auto text-center relative z-10">
           <MusicScaleLogo className="justify-center mb-12" />
@@ -822,7 +796,7 @@ export function MusicScaleLanding() {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6 w-full sm:w-auto">
             <button 
-              onClick={handleChoosePlan}
+              onClick={handleStartTrial}
               className="group relative w-full sm:w-auto px-10 py-5 bg-[#2B85EB] text-white text-lg font-bold rounded-2xl shadow-[0_0_50px_rgba(43,133,235,0.3)] hover:shadow-[0_0_80px_rgba(43,133,235,0.6)] transition-all overflow-hidden"
             >
               <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-in-out" />
@@ -841,6 +815,7 @@ export function MusicScaleLanding() {
         </div>
       </section>
 
+      <div className="mx-auto max-w-xl px-5 pb-12 text-center sm:hidden"><button type="button" onClick={handleStartTrial} className="min-h-12 w-full rounded-xl bg-[#2475D1] px-4 py-3 font-semibold text-white">{t('musicscale:hero_cta_primary')}</button><p className="mt-2 text-xs text-slate-300">{t('musicscale:trial_microcopy')}</p></div>
       <Footer />
       <SalesChat />
     </div>
