@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { summarizeGrowthEvents } from '../src/server/services/GrowthFunnelService.js';
+import { summarizeGrowthEvents, readMusicScaleTrialCounts } from '../src/server/services/GrowthFunnelService.js';
 
 const events = [
   { eventType: 'page_view', app: 'millionsnest_core', sessionId: 'a', metadata: { page: 'home' } },
@@ -50,3 +50,23 @@ assert.equal(summary.growthEventsMatched, 13);
 assert.equal(summary.eventsScanned, events.length);
 
 console.log('PASS growth funnel cohort aggregation and CTA source attribution');
+
+const calls: string[] = [];
+const fake = {collection(name:string){
+  assert.equal(name,'musicscale_internal_trials');
+  return {where(field:string,op:string,value:unknown){
+    assert.equal(op,'>=');
+    calls.push(field);
+    return {where(endField:string,endOp:string,end:unknown){
+      assert.equal(endField,field);assert.equal(endOp,'<=');
+      return {count(){return {async get(){return {data(){return {count:field==='createdAt'?12:8}}}}}}};
+    }};
+  }};
+}};
+const counts = await readMusicScaleTrialCounts(fake as any, {} as any, {} as any);
+assert.deepEqual(counts,{granted:12,started:8});
+assert.deepEqual(calls.sort(),['beginsAt','createdAt']);
+const denied = await readMusicScaleTrialCounts({collection(){throw Error('unavailable')}} as any, {} as any, {} as any);
+assert.deepEqual(denied,{granted:null,started:null});
+assert.equal(byKey.plan_choice.label,'Clique para testar');
+console.log('PASS read-only actual trial counts, unknown is not zero');

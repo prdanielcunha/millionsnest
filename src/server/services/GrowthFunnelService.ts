@@ -1,3 +1,5 @@
+import type { Firestore, Timestamp } from 'firebase-admin/firestore';
+
 export const GROWTH_FUNNEL_STEPS = [
   'home_view',
   'musicscale_interest',
@@ -51,7 +53,7 @@ const STEP_LABELS: Record<GrowthFunnelStepKey, string> = {
   home_view: 'Home MillionsNest',
   musicscale_interest: 'Interesse no MusicScale',
   sales_landing: 'Landing do MusicScale',
-  plan_choice: 'Escolha de plano',
+  plan_choice: 'Clique para testar',
   signup: 'Cadastro criado',
   checkout_started: 'Checkout iniciado',
   checkout_completed: 'Checkout concluído',
@@ -202,4 +204,20 @@ export function summarizeGrowthEvents(
           : null,
     },
   };
+}
+
+/** Read-only organization counts; never mix these with browser session cohorts. */
+export async function readMusicScaleTrialCounts(db: Firestore, start: Timestamp, end: Timestamp): Promise<{granted:number|null;started:number|null}> {
+  const count = async (field:'createdAt'|'beginsAt'): Promise<number|null> => {
+    try {
+      const snapshot = await db.collection('musicscale_internal_trials')
+        .where(field,'>=',start).where(field,'<=',end).count().get();
+      return snapshot.data().count;
+    } catch {
+      // The existing growth report remains usable if an aggregate is unavailable.
+      return null;
+    }
+  };
+  const [granted,started] = await Promise.all([count('createdAt'),count('beginsAt')]);
+  return {granted,started};
 }

@@ -31,6 +31,7 @@ type GrowthSource = {
 type GrowthPayload = {
   windowDays: number;
   truncated: boolean;
+  trialCounts?: {granted: number | null; started: number | null};
   summary: {
     eventsScanned: number;
     growthEventsMatched: number;
@@ -209,6 +210,20 @@ export function GrowthFunnelPanel({
             ))}
           </div>
 
+          <div className="mt-6 rounded-2xl border border-white/[0.07] bg-[#05070B] p-5">
+            <h3 className="text-sm font-semibold text-white">Avaliações gratuitas — organizações</h3>
+            <p className="mt-1 text-xs leading-relaxed text-[#8C97A7]">Contagem real de concessões e primeiros acessos no período. São datas diferentes e não representam uma taxa de conversão por coorte.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {[
+                {label:'Avaliações concedidas',value:data?.trialCounts?.granted},
+                {label:'Avaliações iniciadas',value:data?.trialCounts?.started},
+              ].map(item=><div key={item.label} className="rounded-xl border border-white/10 p-4">
+                <div className="text-2xl font-semibold text-white">{item.value ?? '—'}</div>
+                <div className="mt-1 text-sm text-slate-300">{item.label}</div>
+                {item.value == null && <p className="mt-1 text-xs text-slate-400">Métrica indisponível</p>}
+              </div>)}
+            </div>
+          </div>
           <div className="mt-6 grid gap-5 lg:grid-cols-[1.45fr_.55fr]">
             <div className="rounded-2xl border border-white/[0.07] bg-[#05070B] p-5 md:p-6">
               <div className="mb-5 flex items-center justify-between">
