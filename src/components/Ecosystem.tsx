@@ -16,9 +16,10 @@ function ProductIcon({ app }: { app: EcosystemApp }) {
 }
 
 function ProductPreview({appId}:{appId:string}) {
+  const app=getPublicProductApps().find(item=>item.id===appId);
   if(appId==='musicscale')return <LocalRepertoire/>;
-  if(appId==='nestfinance')return <FinanceProductPreview/>;
-  if(appId==='nestjourney')return <JourneyProductPreview/>;
+  if(appId==='nestfinance')return <FinanceProductPreview iconAsset={app?.iconAsset}/>;
+  if(appId==='nestjourney')return <JourneyProductPreview iconAsset={app?.iconAsset}/>;
   return null;
 }
 
@@ -130,6 +131,7 @@ export function Ecosystem() {
               return (
                 <motion.article
                   key={app.id}
+                  id={"produto-"+app.id}
                   initial={{ opacity: 0, y: 10 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}

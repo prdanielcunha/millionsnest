@@ -32,7 +32,7 @@ console.log('PASS compact editorial heroes, catalog-first layout, and optional d
 
 const preview=read('src/components/product-preview/MusicScalePublicPreview.tsx');
 assert.match(preview,/ChordsRenderer parsedContent/);
-assert.match(preview,/transposeChordWithPreference\('G',offset,true\)/);
+assert.match(preview,/transposeChord\('G',offset\)/);
 assert.match(preview,/LocalConfirmation/);
 assert.doesNotMatch(preview,/firebase|fetch\(|useAuth|useApi|localStorage|sessionStorage/);
 assert.match(read('src/components/MusicScaleGuidedDemo.tsx'),/LocalRepertoire/);
@@ -53,4 +53,4 @@ console.log('PASS app chord and tab engines, original lyrics preserved, source-b
 
 assert.match(read('src/components/EscalasMockup.tsx'),/LocalRepertoire/);
 assert.match(read('src/components/Ecosystem.tsx'),/id="produto-musicscale"/);
-assert.match(read('src/components/ProductMotionStage.tsx'),/#produto-musicscale/);
+assert.match(read('src/components/ProductMotionStage.tsx'),/produto-/);

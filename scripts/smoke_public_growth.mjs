@@ -37,7 +37,7 @@ for (const profile of profiles) {
       assert.equal(await page.getByText('NestLocal',{exact:true}).count(),0);
       const repertoire=page.locator('#produto-musicscale');
       await repertoire.getByRole('button',{name:'Mover música para baixo'}).first().click();
-      assert.match(await repertoire.innerText(),/Graça sobre graça/);
+      assert.match(await repertoire.locator('article').first().innerText(),/Graça sobre graça/);
     }
     await checkWidth(); await shot('home');
     await go('/musicscale');
@@ -51,15 +51,17 @@ for (const profile of profiles) {
     const note=toolkit.locator('output');
     assert.equal(await note.textContent(),'G');
     await toolkit.getByRole('button',{name:'Subir um semitom'}).click();
-    assert.equal(await note.textContent(),'A♭');
+    assert.equal(await note.textContent(),process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1'?'G♯':'A♭');
     if(process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1'){
       await visible(toolkit.getByRole('button',{name:'Materiais da música'}));
-      assert.ok(await toolkit.locator('[aria-label]').filter({hasText:'A♭'}).count()>0,'rendered chord should transpose');
+      assert.ok(await toolkit.locator('[aria-label]').filter({hasText:'G♯'}).count()>0,'rendered chord should transpose');
       await toolkit.getByRole('button',{name:'Materiais da música'}).click();
       await visible(toolkit.getByText('Exercício de guitarra.txt',{exact:true}));
       await toolkit.getByRole('button',{name:'Fechar',exact:true}).click();
-      const tabs=toolkit.locator('details').filter({hasText:/tablatura/i});
+      const tabs=toolkit.locator('details').filter({has:toolkit.locator('pre')});
       assert.ok(await tabs.count()>0,'tablature must be available');
+      await tabs.first().locator('summary').click();
+      await visible(tabs.first().locator('pre'));
     }
     await toolkit.getByRole('button',{name:'Restaurar tom'}).click();
     assert.equal(await note.textContent(),'G');
