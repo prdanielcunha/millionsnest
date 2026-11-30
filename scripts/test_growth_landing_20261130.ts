@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=(p:string)=>readFileSync(p,'utf8');
+assert.match(read('src/pages/MusicScaleLanding.tsx'),/const handleStartTrial[\s\S]*?navigate\('\/trial'\)/);
+assert.match(read('src/components/Pricing.tsx'),/const handlePurchase[\s\S]*?type==='addon'[\s\S]*?intent=paid[\s\S]*?navigate\('\/trial'\)/);
+assert.match(read('src/components/Pricing.tsx'),/useState\(false\)/);
+assert.match(read('src/components/Ecosystem.tsx'),/activeProducts\.filter/);
+assert.match(read('src/components/Ecosystem.tsx'),/https:\/\/nesttuner\.millionsnest\.com/);
+assert.match(read('src/components/MillionsNestLogo.tsx'),/brand\/millionsnest\/v1/);
+assert.match(read('src/pages/MusicScaleLanding.tsx'),/VITE_MUSICSCALE_SCORE_MATERIALS_READY === 'true'/);
+console.log('PASS trial-first growth landing');
