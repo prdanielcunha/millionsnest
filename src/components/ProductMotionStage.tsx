@@ -36,7 +36,7 @@ export function ProductMotionStage() {
       })}
     </div>
     <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-xs text-[#A5AEC4]">
-      <span className="inline-flex items-center gap-2"><Radio aria-hidden="true" className="h-4 w-4 text-[#B5A5FF]"/>MillionsNest Connect</span>
+      <span className="sr-only">{t("hero_demo_sample")}</span><span className="inline-flex items-center gap-2"><Radio aria-hidden="true" className="h-4 w-4 text-[#B5A5FF]"/>MillionsNest Connect</span>
       <span className="inline-flex items-center gap-2"><AudioLines aria-hidden="true" className="h-4 w-4 text-[#8AB8FF]"/>NestTuner</span>
     </figcaption>
   </figure>;
