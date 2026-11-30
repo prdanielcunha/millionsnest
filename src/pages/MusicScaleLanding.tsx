@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation, Trans } from "react-i18next";
 import { Navbar } from "../components/Navbar.js";
@@ -7,6 +7,8 @@ import { MusicScaleGuidedDemo } from "../components/MusicScaleGuidedDemo.js";
 import { Footer } from "../components/Footer.js";
 import { SalesChat } from "../components/SalesChat.js";
 import { Pricing } from "../components/Pricing.js";
+import { MusicScaleGrowthShowcase } from "../components/MusicScaleGrowthShowcase.js";
+import { MillionsNestLogo } from "../components/MillionsNestLogo.js";
 import { Play, CheckCircle2, CalendarDays, Music, Bell, Library, Mic2, ArrowRight, XCircle, LayoutDashboard, ChevronRight, ChevronDown } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext.js";
 import { useOrganization } from "../contexts/OrganizationContext.js";
@@ -60,18 +62,25 @@ const FAQItem = ({ question, answer }: { question: string, answer: string }) => 
 export function MusicScaleLanding() {
   const { t } = useTranslation(["musicscale", "common"]);
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const { user, profile, loading: authLoading } = useAuth();
   const { organization, subscription, currentUserPerms, loadingOrg } = useOrganization();
   const [activeBentoCard, setActiveBentoCard] = useState<number | null>(null);
   const [activeDemoStep, setActiveDemoStep] = useState(0);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
     analytics.track('page_view', {
       app: 'musicscale',
       metadata: { page: 'sales_landing' }
     });
   }, []);
+
+  useEffect(() => {
+    if (!hash) { window.scrollTo(0,0); return; }
+    const id = hash.slice(1);
+    const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({block:'start'}),100);
+    return () => window.clearTimeout(timer);
+  },[hash,authLoading,loadingOrg]);
 
   const isSubscribed = isSubscriptionValid(subscription);
   const isGlobalAdmin = isGlobalPrivilegedUser(profile);
@@ -108,7 +117,7 @@ export function MusicScaleLanding() {
       app: 'musicscale',
       userId: user?.uid,
       organizationId: organization?.id,
-      metadata: { action: 'start_trial', source: 'sales_landing_primary' }
+      metadata: { action: 'choose_plan', source: 'sales_landing_primary' }
     });
 
     sessionStorage.removeItem("purchase_intent");
@@ -445,7 +454,7 @@ export function MusicScaleLanding() {
       </section>
 
       {/* App em Ação Demo */}
-      <section id="musicscale-demo" className="py-16 md:py-24 relative">
+      <section id="musicscale-demo" className="scroll-mt-28 py-16 md:py-24 relative">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-20">
             <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
@@ -471,6 +480,8 @@ export function MusicScaleLanding() {
           />
         </div>
       </section>
+
+      <MusicScaleGrowthShowcase onTrial={handleStartTrial} />
 
       {/* Product Bento Grid Premium */}
       <section className="py-16 md:py-24 bg-[#0B0F19] border-y border-white/5 relative overflow-hidden">
@@ -593,21 +604,13 @@ export function MusicScaleLanding() {
         </div>
       </section>
 
-      {import.meta.env.VITE_MUSICSCALE_SCORE_MATERIALS_READY === 'true' && (
-        <section className="mx-auto max-w-5xl px-5 pb-12">
-          <div className="rounded-3xl border border-white/10 bg-[#101827] p-6">
-            <h2 className="text-2xl font-semibold text-white">{t('musicscale:growth_materials_title')}</h2>
-            <p className="mt-3 text-slate-300">{t('musicscale:growth_materials_desc')}</p>
-          </div>
-        </section>
-      )}
       {/* Brand Logo Section */}
       <section className="py-16 md:py-24 px-6 relative overflow-hidden bg-[#050505]">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] opacity-[0.03] pointer-events-none flex items-center justify-center mix-blend-screen">
           <img src="/LogoIconMusicScale-1.png" alt="" className="w-full h-full object-contain blur-sm" />
         </div>
         <div className="max-w-4xl mx-auto text-center relative z-10">
-          <MusicScaleLogo className="justify-center mb-12 scale-125" />
+          <MillionsNestLogo className="mx-auto mb-6 h-10 w-auto" />
           <p className="text-3xl md:text-5xl font-semibold text-white tracking-tight leading-tight max-w-3xl mx-auto">
             {t('musicscale:brand_quote', 'Um produto MillionsNest para ministérios de louvor que querem servir com mais excelência, clareza e preparo.')}
           </p>
@@ -714,6 +717,21 @@ export function MusicScaleLanding() {
         </div>
       </section>
 
+      {/* Pricing Section with Premium Transition */}
+      <div id="pricing-section" className="scroll-mt-24 pt-16 pb-16 bg-[#050505] relative">
+        <span id="precos" className="absolute -top-24" />
+        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-[#0B0F19] to-transparent pointer-events-none" />
+        <div className="max-w-4xl mx-auto px-6 text-center mb-[-2rem] relative z-10">
+           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#2B85EB]/10 border border-[#2B85EB]/20 text-[#2B85EB] text-xs font-semibold tracking-widest uppercase mb-8">
+             {t('musicscale:pricing_tag', 'Planos e Valores')}
+           </div>
+           <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-8">
+             {t('musicscale:pricing_title', 'Escolha o plano que combina com o momento do seu ministério.')}
+           </h2>
+        </div>
+        <Pricing />
+      </div>
+
       {/* FAQ Específico */}
       <section className="py-16 md:py-24 bg-[#050505] relative border-t border-white/5">
         <div className="absolute top-0 right-1/4 w-[800px] h-[400px] bg-[#2B85EB]/5 blur-[120px] rounded-full pointer-events-none z-0" />
@@ -754,7 +772,7 @@ export function MusicScaleLanding() {
             />
             <FAQItem 
               question={t('musicscale:faq_q7', 'Posso testar antes de pagar?')} 
-              answer={t('musicscale:faq_a7', 'Com certeza. Todo plano inclui 7 dias de teste gratuito e libera os recursos do plano escolhido. Selecione Starter, Advanced ou Pro na seção de planos; o teste seguirá exatamente essa escolha. A avaliação acontece no aplicativo, sem cartão e sem cobrança automática. A assinatura paga é contratada separadamente pelo Stripe, sem nova avaliação.')}
+              answer={t('musicscale:faq_a7', 'Experimente os recursos Pro por 7 dias, sem cartão e sem cobrança automática. Até 20 importações da Biblioteca Viva e 10 consultas assistidas por IA. Escolha o plano depois.')}
             />
             <FAQItem
               question={t('musicscale:faq_q8', 'Cada músico ou vocal precisa pagar uma assinatura?')}
@@ -767,21 +785,6 @@ export function MusicScaleLanding() {
           </div>
         </div>
       </section>
-
-      {/* Pricing Section with Premium Transition */}
-      <div id="pricing-section" className="pt-32 pb-16 bg-[#050505] relative">
-        <span id="precos" className="absolute -top-24" />
-        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-[#0B0F19] to-transparent pointer-events-none" />
-        <div className="max-w-4xl mx-auto px-6 text-center mb-[-2rem] relative z-10">
-           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#2B85EB]/10 border border-[#2B85EB]/20 text-[#2B85EB] text-xs font-semibold tracking-widest uppercase mb-8">
-             {t('musicscale:pricing_tag', 'Planos e Valores')}
-           </div>
-           <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-8">
-             {t('musicscale:pricing_title', 'Escolha o plano que combina com o momento do seu ministério.')}
-           </h2>
-        </div>
-        <Pricing />
-      </div>
 
       {/* Final CTA Premium */}
       <section className="py-16 md:py-24 px-6 relative overflow-hidden bg-[#050505] border-t border-white/5">
