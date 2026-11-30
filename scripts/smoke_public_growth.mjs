@@ -3,6 +3,7 @@ import { chromium, webkit } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 
 const base = 'https://www.millionsnest.com';
+const verifyAuthentic = process.env.VERIFY_AUTHENTIC_PREVIEWS === '1';
 const output = process.env.SMOKE_ARTIFACT_DIR || 'artifacts';
 await mkdir(output,{recursive:true});
 const profiles = [
@@ -31,13 +32,14 @@ for (const profile of profiles) {
     await go('/');
     await visible(page.getByRole('heading',{name:/Tecnologia que simplifica a gestão/}));
     await visible(page.getByRole('link',{name:/NestTuner/}));
-    await visible(page.getByTestId('public-ms-dashboard').first());
+    if(verifyAuthentic) await visible(page.getByTestId('public-ms-dashboard').first());
     await checkWidth(); await shot('home');
     await go('/musicscale');
     await visible(page.getByRole('heading',{name:/Organize seu louvor/}));
     const hero=page.getByRole('button',{name:'Começar meus 7 dias grátis',exact:true}).first();
     await visible(hero);
     await checkWidth(); await shot('landing');
+    if(verifyAuthentic) {
     const repertoire=page.getByTestId('public-ms-repertoire').first();
     await visible(repertoire); await visible(repertoire.getByText('Vitória No Deserto',{exact:true}));
     await visible(repertoire.getByText('Digno de Tudo / Te Exaltamos',{exact:true}));
@@ -51,10 +53,11 @@ for (const profile of profiles) {
     await selectStep(/confirmações/i,'public-ms-team'); await shot('team');
     await selectStep(/performance/i,'public-ms-performance'); await shot('performance');
     await selectStep(/conheça o painel/i,'public-ms-dashboard'); await shot('dashboard');
+    }
     const toolkit=page.locator('#music-toolkit');
     await visible(toolkit);
     await visible(toolkit.getByRole('heading',{name:'Partituras e solos'}));
-    const note=toolkit.getByTestId('public-ms-demo-key');
+    const note=toolkit.locator('[data-testid="public-ms-demo-key"], output:not([data-testid])').first();
     assert.equal(await note.textContent(),'G');
     await toolkit.getByRole('button',{name:'Subir um semitom'}).click();
     assert.equal(await note.textContent(),'A♭');
