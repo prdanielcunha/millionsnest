@@ -22,14 +22,14 @@ export function Hero() {
             <a href="#ecossistema" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#E9E2FF] px-5 py-3 text-sm font-semibold text-[#1C1245] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{t('editorial_cta')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></a>
             <button type="button" onClick={()=>{trackHomeMusicScaleInterest('hero_primary');navigate('/musicscale#musicscale-demo')}} className="inline-flex min-h-14 items-center justify-center rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{t('editorial_product')}</button>
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-slate-400">{t('hero_support_note')}</p>
+          <p className="mt-3 text-xs leading-relaxed text-slate-400">{t('hero_support_note')}</p>
         </div>
         <div className="min-w-0 rounded-[28px] border border-white/10 bg-[#11121D] p-2 shadow-[0_28px_80px_rgba(0,0,0,.4)] sm:p-3">
           <div className="flex items-center justify-between px-3 py-2 text-[10px] text-slate-400"><span>MillionsNest Hub</span><span className="text-[#B5A5FF]">{t('editorial_tag')}</span></div>
           <ProductMotionStage/>
         </div>
       </div>
-      <div className="mt-8 grid gap-x-6 gap-y-4 border-y border-white/10 py-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 grid gap-x-6 gap-y-3 border-y border-white/10 py-4 sm:grid-cols-2 lg:grid-cols-4">
         {trust.map(({icon:Icon,label})=><div key={label} className="flex items-center gap-3 text-xs leading-snug text-[#B8C3D2]"><Icon className="h-5 w-5 shrink-0 text-[#B5A5FF]" aria-hidden="true"/><span>{label}</span></div>)}
       </div>
     </div>
