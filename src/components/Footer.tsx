@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { MillionsNestLogo } from "./MillionsNestLogo.js";
-import { getAvailableApps } from '../lib/apps.js';
+import { getPublicProductApps } from '../lib/apps.js';
 import { officialSupportUrl } from '../lib/officialSupport.js';
 import { Loader2 } from 'lucide-react';
 
 export function Footer() {
   const { t, i18n } = useTranslation(['landing', 'common']);
-  const apps = getAvailableApps([]);
+  const apps = getPublicProductApps();
   const [isContacting, setIsContacting] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
   const location = useLocation();

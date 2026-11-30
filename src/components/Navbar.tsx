@@ -79,7 +79,8 @@ export function Navbar() {
     }).filter(app => app.isInstalled); // ensure we show installed or flagship
 
     const discoverApps = ECOSYSTEM_APPS.filter(app => {
-      if (app.id === 'musicscale') return false;
+      // Retired from commercial discovery; existing installed access stays intact.
+      if (app.id === 'musicscale' || app.id === 'nestlocal') return false;
       const isInstalled = organization?.enabledApps?.includes(app.id);
       return !isInstalled && app.status !== 'active';
     });
