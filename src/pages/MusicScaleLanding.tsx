@@ -165,7 +165,7 @@ export function MusicScaleLanding() {
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[#B9C4D3] sm:text-lg">{t('musicscale:hero_subtitle')}</p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <button type="button" onClick={isSubscribed?handleLaunch:handleStartTrial} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#2475D1] px-5 py-3 text-base font-semibold text-white hover:bg-[#2067B9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{isSubscribed?t('musicscale:open_app'):t('musicscale:hero_cta_primary')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
+              <button type="button" onClick={isSubscribed?handleLaunch:handleStartTrial} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[linear-gradient(135deg,#4f8cff,#6f67f8)] px-5 py-3 text-base font-semibold text-white hover:bg-[#2067B9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{isSubscribed?t('musicscale:open_app'):t('musicscale:hero_cta_primary')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
               <button type="button" onClick={scrollToDemo} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"><Play className="h-4 w-4" aria-hidden="true"/>{t('musicscale:hero_cta_secondary')}</button>
             </div>
             <p className="mt-3 text-sm text-[#B9C4D3]">{t('musicscale:editorial_trial')}</p>
@@ -321,7 +321,7 @@ export function MusicScaleLanding() {
       </section>
 
       {/* Final CTA Premium */}
-      <section className="py-16 md:py-24 px-6 relative overflow-hidden bg-[#050505] border-t border-white/5">
+      <section className="py-12 md:py-16 px-6 relative overflow-hidden bg-[#050505] border-t border-white/5">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[600px] bg-[#2B85EB]/10 rounded-full blur-[150px] pointer-events-none" />
         <div className="max-w-4xl mx-auto text-center relative z-10">
           <MusicScaleLogo className="justify-center mb-6" />

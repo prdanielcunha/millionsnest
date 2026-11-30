@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Music, CalendarDays, FileText, UsersRound, Sparkles } from 'lucide-react';
+import { LocalPerformance } from './product-preview/MusicScalePublicPreview.js';
 
 const copy = {
   pt: {
@@ -49,32 +50,20 @@ const copy = {
     action:'Prepara tu próximo culto con MusicScale', button:'Empezar mis 7 días gratis', reassurance:'Sin tarjeta de crédito. Sin cobro automático.'
   }
 } as const;
-const notes = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const icons = [CalendarDays,Music,FileText,Music,UsersRound,Sparkles];
 export function MusicScaleGrowthShowcase({ onTrial }: {onTrial: () => void}) {
   const {i18n} = useTranslation();
   const lang = (i18n.resolvedLanguage || i18n.language || 'pt').split('-')[0];
   const c = copy[lang === 'en' ? 'en' : lang === 'es' ? 'es' : 'pt'];
   const [offset,setOffset]=useState(0);
-  const note = (n:number) => notes[((n+offset)%12+12)%12];
   return <section id="music-toolkit" aria-labelledby="growth-toolkit-heading" className="border-y border-white/10 bg-[#0B111D] px-5 py-12 sm:px-8 md:py-16">
     <div className="mx-auto max-w-6xl">
       <p className="text-xs font-semibold tracking-widest text-[#A99BFF]">{c.eyebrow}</p>
       <h2 id="growth-toolkit-heading" className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-white md:text-5xl">{c.title}</h2>
       <p className="mt-4 max-w-2xl text-base text-slate-300 md:text-lg">{c.intro}</p>
-      <div className="mt-7 grid gap-x-6 gap-y-0 sm:grid-cols-2 lg:grid-cols-3">
-        {c.cards.map(([title,desc],i)=>{const Icon=icons[i];return <article key={title} className="border-t border-white/10 py-5"><Icon aria-hidden="true" className="h-6 w-6 text-[#9EBFFF]"/><h3 className="mt-2 text-lg font-semibold text-white">{title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-300">{desc}</p></article>})}
-      </div>
-      <p className="mt-4 text-xs leading-relaxed text-slate-400">{c.availability}</p>
-      <div className="mt-5 rounded-2xl border border-white/10 bg-[#101827] p-5 sm:p-8">
-        <h3 className="text-xl font-semibold text-white">{c.demo}</h3><p className="mt-2 text-sm text-slate-300">{c.sample}</p>
-        <div className="mt-5 flex items-center justify-center gap-3">
-          <button type="button" aria-label={c.down} onClick={()=>setOffset(v=>(v+11)%12)} className="h-12 w-12 rounded-xl border border-white/20 text-xl text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">−</button>
-          <output aria-live="polite" className="min-w-16 text-center text-3xl font-semibold text-[#8BC1FF]">{note(7)}</output>
-          <button type="button" aria-label={c.up} onClick={()=>setOffset(v=>(v+1)%12)} className="h-12 w-12 rounded-xl border border-white/20 text-xl text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">+</button>
-        </div>
-        <div className="mt-5 grid grid-cols-4 gap-2 text-center font-mono text-lg text-[#8BC1FF]" aria-live="polite">{[7,2,4,0].map((n,i)=><div key={n} className="rounded-xl bg-black/30 px-2 py-3">{note(n)}{i===2?'m':''}</div>)}</div>
-        <button type="button" onClick={()=>setOffset(0)} className="mt-4 min-h-11 text-sm text-slate-300 underline underline-offset-4">{c.reset}</button>
+      <div className="mt-7 grid gap-6 lg:grid-cols-[1.3fr_.7fr] lg:items-start">
+        <div><h3 className="mb-2 text-xl font-semibold text-white">{c.demo}</h3><p className="mb-3 text-sm text-slate-300">{c.sample}</p><LocalPerformance offset={offset} onOffset={setOffset}/></div>
+        <div className="divide-y divide-white/10">{c.cards.map(([title,desc],i)=>{const Icon=icons[i];return <details key={title} className="py-3"><summary className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold text-white"><Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-[#9EBFFF]"/><span>{title}</span></summary><p className="pb-2 pl-8 text-sm text-slate-300">{desc}</p></details>})}<p className="mt-3 pt-3 text-xs leading-relaxed text-slate-400">{c.availability}</p></div>
       </div>
       <div className="mt-8 flex flex-col items-start gap-4 rounded-2xl bg-[#17243A] p-5 sm:flex-row sm:items-center sm:justify-between">
         <div><h3 className="text-lg font-semibold text-white">{c.action}</h3><p className="mt-1 text-sm text-slate-300">{c.reassurance}</p></div>
