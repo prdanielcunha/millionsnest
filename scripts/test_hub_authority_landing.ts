@@ -34,13 +34,13 @@ for (const source of locales) {
 }
 
 const expectedOrder = [
-  '<SocialProof />',
-  '<Problem />',
-  '<Flagship />',
   '<Ecosystem />',
+  '<Problem />',
   '<Vision />',
-  '<FAQ />',
-  '<Guarantee />'
+  '<SocialProof />',
+  '<Flagship />',
+  '<Guarantee />',
+  '<FAQ />'
 ];
 let last = -1;
 for (const marker of expectedOrder) {
@@ -72,3 +72,6 @@ for (const synthetic of ['+250', 'Mais vendido', 'Mais Popular', 'consultor onli
 }
 
 console.log('PASS Hub authority landing, visual hierarchy, trust, and i18n contract');
+
+assert.match(home, /<details open=\{expanded\}/, 'additional institutional explanations must be optional');
+assert.match(hero, /href="#ecossistema"/, 'institutional homepage leads to the product catalog');
