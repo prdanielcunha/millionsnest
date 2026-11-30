@@ -45,6 +45,7 @@ jobs:
           npx tsx scripts/test_musicscale_sales_truth.ts
           node --import tsx scripts/test_trial_first_acquisition.ts
           node --import tsx scripts/test_growth_landing_20261130.ts
+          # Validate the complete trial-first commercial journey before Hosting promotion.
           npx tsx scripts/test_firebase_hosting_cloudrun_policy.ts
 
       - name: Build public web application
