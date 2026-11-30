@@ -1,3 +1,4 @@
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { LocalScale, LocalRepertoire, LocalConfirmation, LocalPerformance } from "./product-preview/MusicScalePublicPreview.js";
