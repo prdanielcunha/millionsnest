@@ -57,16 +57,16 @@ export function MusicScaleGrowthShowcase({ onTrial }: {onTrial: () => void}) {
   const c = copy[lang === 'en' ? 'en' : lang === 'es' ? 'es' : 'pt'];
   const [offset,setOffset]=useState(0);
   const note = (n:number) => notes[((n+offset)%12+12)%12];
-  return <section id="music-toolkit" aria-labelledby="growth-toolkit-heading" className="border-y border-white/10 bg-[#0B111D] px-5 py-16 sm:px-8 md:py-24">
+  return <section id="music-toolkit" aria-labelledby="growth-toolkit-heading" className="border-y border-white/10 bg-[#0B111D] px-5 py-12 sm:px-8 md:py-16">
     <div className="mx-auto max-w-6xl">
       <p className="text-xs font-semibold tracking-widest text-[#A99BFF]">{c.eyebrow}</p>
       <h2 id="growth-toolkit-heading" className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-white md:text-5xl">{c.title}</h2>
       <p className="mt-4 max-w-2xl text-base text-slate-300 md:text-lg">{c.intro}</p>
-      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {c.cards.map(([title,desc],i)=>{const Icon=icons[i];return <article key={title} className="rounded-2xl border border-white/10 bg-[#121C2D] p-5"><Icon aria-hidden="true" className="h-6 w-6 text-[#9EBFFF]"/><h3 className="mt-4 text-lg font-semibold text-white">{title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-300">{desc}</p></article>})}
+      <div className="mt-7 grid gap-x-6 gap-y-0 sm:grid-cols-2 lg:grid-cols-3">
+        {c.cards.map(([title,desc],i)=>{const Icon=icons[i];return <article key={title} className="border-t border-white/10 py-5"><Icon aria-hidden="true" className="h-6 w-6 text-[#9EBFFF]"/><h3 className="mt-2 text-lg font-semibold text-white">{title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-300">{desc}</p></article>})}
       </div>
       <p className="mt-4 text-xs leading-relaxed text-slate-400">{c.availability}</p>
-      <div className="mt-8 rounded-3xl border border-white/10 bg-[#101827] p-5 sm:p-8">
+      <div className="mt-5 rounded-2xl border border-white/10 bg-[#101827] p-5 sm:p-8">
         <h3 className="text-xl font-semibold text-white">{c.demo}</h3><p className="mt-2 text-sm text-slate-300">{c.sample}</p>
         <div className="mt-5 flex items-center justify-center gap-3">
           <button type="button" aria-label={c.down} onClick={()=>setOffset(v=>(v+11)%12)} className="h-12 w-12 rounded-xl border border-white/20 text-xl text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">−</button>
