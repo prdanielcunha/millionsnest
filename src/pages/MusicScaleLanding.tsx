@@ -15,6 +15,7 @@ import { useOrganization } from "../contexts/OrganizationContext.js";
 import { isSubscriptionValid } from "../lib/subscriptionHelpers.js";
 import { openEcosystemModule } from "../lib/ecosystemLauncher.js";
 import { analytics } from "../lib/analytics.js";
+import { trackMusicScaleCampaign } from "../lib/publicFunnelAnalytics.js";
 import { isGlobalPrivilegedUser } from "../lib/permissionService.js";
 
 // Premium Brand Lockup Component to replace LogoMS_Horiz.png
@@ -62,7 +63,7 @@ const FAQItem = ({ question, answer }: { question: string, answer: string }) => 
 export function MusicScaleLanding() {
   const { t } = useTranslation(["musicscale", "common"]);
   const navigate = useNavigate();
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
   const { user, profile, loading: authLoading } = useAuth();
   const { organization, subscription, currentUserPerms, loadingOrg } = useOrganization();
   const [activeBentoCard, setActiveBentoCard] = useState<number | null>(null);
@@ -81,6 +82,8 @@ export function MusicScaleLanding() {
     const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({block:'start'}),100);
     return () => window.clearTimeout(timer);
   },[hash,authLoading,loadingOrg]);
+
+  useEffect(() => { trackMusicScaleCampaign(search); }, [search]);
 
   const isSubscribed = isSubscriptionValid(subscription);
   const isGlobalAdmin = isGlobalPrivilegedUser(profile);

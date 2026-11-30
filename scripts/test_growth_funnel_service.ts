@@ -70,3 +70,15 @@ const denied = await readMusicScaleTrialCounts({collection(){throw Error('unavai
 assert.deepEqual(denied,{granted:null,started:null});
 assert.equal(byKey.plan_choice.label,'Clique para testar');
 console.log('PASS read-only actual trial counts, unknown is not zero');
+
+const campaignSummary=summarizeGrowthEvents([...events,
+  {eventType:'app_usage',app:'musicscale',sessionId:'a',metadata:{action:'sales_campaign_view',source:'meta_demo'}},
+  {eventType:'app_usage',app:'musicscale',sessionId:'a',metadata:{action:'sales_campaign_view',source:'meta_demo'}},
+  {eventType:'app_usage',app:'musicscale',sessionId:'b',metadata:{action:'sales_campaign_view',source:'meta_leader'}},
+  {eventType:'app_usage',app:'musicscale',sessionId:'c',metadata:{action:'sales_campaign_view',source:'unknown'}},
+],7);
+assert.deepEqual(campaignSummary.campaignBreakdown,[
+  {source:'meta_demo',sessions:1,trialClicks:1,signups:1,checkoutCompleted:1},
+  {source:'meta_leader',sessions:1,trialClicks:0,signups:0,checkoutCompleted:0},
+]);
+console.log('PASS campaign reporting only within same session');

@@ -108,3 +108,13 @@ assert.deepEqual(
 );
 
 console.log('PASS public home analytics server validation and canonical document mapping');
+
+for (const source of ['meta_leader','meta_demo','meta_team'] as const) {
+  const campaign = parsePublicHomeAnalyticsPayload({event:'sales_campaign_view',sessionId,source});
+  assert.ok(campaign);
+  assert.deepEqual(toPublicHomeAnalyticsDocument(campaign),{eventType:'app_usage',organizationId:'none',userId:'none',sessionId,app:'musicscale',metadata:{action:'sales_campaign_view',source}});
+}
+assert.equal(parsePublicHomeAnalyticsPayload({event:'sales_campaign_view',sessionId,source:'untrusted'}),null);
+assert.equal(parsePublicHomeAnalyticsPayload({event:'sales_campaign_view',sessionId,source:'meta_demo',fbclid:'forbidden'}),null);
+assert.equal(parsePublicHomeAnalyticsPayload({event:'sales_campaign_view',sessionId,source:'meta_demo',email:'forbidden@example.com'}),null);
+console.log('PASS fixed campaign sources, no extra identity fields');

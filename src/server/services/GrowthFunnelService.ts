@@ -43,6 +43,7 @@ export interface GrowthSummary {
   growthEventsMatched: number;
   funnel: GrowthFunnelStep[];
   sourceBreakdown: GrowthSourceBreakdown[];
+  campaignBreakdown: {source:string;sessions:number;trialClicks:number;signups:number;checkoutCompleted:number}[];
   sameSessionHomeToCheckout: {
     sessions: number;
     conversion: number | null;
@@ -132,11 +133,21 @@ export function summarizeGrowthEvents(
 
   const sourceEvents = new Map<string, number>();
   const sourceSessions = new Map<string, Set<string>>();
+  const campaigns = new Map<string,Set<string>>();
+  const allowedCampaigns = new Set(['meta_leader','meta_demo','meta_team']);
   let growthEventsMatched = 0;
 
   for (const event of events) {
     const identity = identityFor(event);
     let matchedAny = false;
+    const campaignSource = event.metadata?.source;
+    if (identity && event.sessionId && event.app === 'musicscale' && event.eventType === 'app_usage' &&
+        event.metadata?.action === 'sales_campaign_view' && typeof campaignSource === 'string' &&
+        allowedCampaigns.has(campaignSource)) {
+      if (!campaigns.has(campaignSource)) campaigns.set(campaignSource,new Set());
+      campaigns.get(campaignSource)!.add(identity);
+      matchedAny = true;
+    }
 
     for (const key of GROWTH_FUNNEL_STEPS) {
       if (!matchesStep(event, key)) continue;
@@ -196,6 +207,12 @@ export function summarizeGrowthEvents(
     growthEventsMatched,
     funnel,
     sourceBreakdown,
+    campaignBreakdown: [...campaigns.entries()].map(([source,visits])=>({
+      source,sessions:visits.size,
+      trialClicks:intersectSize(visits,sets.get('plan_choice')!),
+      signups:intersectSize(visits,sets.get('signup')!),
+      checkoutCompleted:intersectSize(visits,sets.get('checkout_completed')!),
+    })).sort((a,b)=>b.sessions-a.sessions || a.source.localeCompare(b.source)),
     sameSessionHomeToCheckout: {
       sessions: sameSessionHomeToCheckoutCount,
       conversion:
