@@ -1,17 +1,14 @@
 import { motion } from "framer-motion";
-import { ArrowUpRight, BarChart3, MapPin, Network, Route, Sparkles, UsersRound } from "lucide-react";
+import { ArrowUpRight, BarChart3, Network, Route, Sparkles, UsersRound } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { ECOSYSTEM_APPS, type EcosystemApp } from "../lib/apps.js";
+import { ECOSYSTEM_APPS, getPublicProductApps, type EcosystemApp } from "../lib/apps.js";
 import { trackHomeMusicScaleInterest } from "../lib/publicFunnelAnalytics.js";
-
-const publicProductIds = new Set(["musicscale", "nestfinance", "nestlocal", "nestjourney"]);
 
 function ProductIcon({ app }: { app: EcosystemApp }) {
   if (app.iconAsset) {
     return <img src={app.iconAsset} alt="" aria-hidden="true" draggable={false} className="h-7 w-7 object-contain" />;
   }
-  if (app.id === "nestlocal") return <MapPin className="h-5 w-5" />;
   if (app.id === "nestjourney") return <Route className="h-5 w-5" />;
   return <img src="/brand/musicscale/v1/mark-192.png" alt="" aria-hidden="true" className="h-6 w-6 object-contain" />;
 }
@@ -60,7 +57,7 @@ function ProductPreview({ appId }: { appId: string }) {
     );
   }
 
-  const Icon = appId === "nestlocal" ? BarChart3 : Route;
+  const Icon = appId === "nestfinance" ? BarChart3 : Route;
   const app = ECOSYSTEM_APPS.find(product => product.id === appId);
   return (
     <div className="relative min-h-[210px] overflow-hidden rounded-[22px] border border-white/[0.06] bg-[#06090E] p-4">
@@ -92,7 +89,7 @@ function ProductPreview({ appId }: { appId: string }) {
 export function Ecosystem() {
   const { t } = useTranslation(["landing"]);
   const navigate = useNavigate();
-  const products = ECOSYSTEM_APPS.filter(app => publicProductIds.has(app.id));
+  const products = getPublicProductApps();
   const activeProducts = products.filter(app => app.status === "active");
   const activeProduct = activeProducts.find(app => app.id === "musicscale") || activeProducts[0];
   const futureProducts = products.filter(app => app.status !== "active");
@@ -101,13 +98,11 @@ export function Ecosystem() {
   const descriptionKey: Record<string, string> = {
     musicscale: "ecosystem_musicscale_desc",
     nestfinance: "ecosystem_nestfinance_desc",
-    nestlocal: "ecosystem_nestlocal_desc",
     nestjourney: "ecosystem_nestjourney_desc",
   };
   const highlights: Record<string, string[]> = {
     musicscale: [t("ecosystem_musicscale_h1"), t("ecosystem_musicscale_h2")],
     nestfinance: [t("ecosystem_nestfinance_h1"), t("ecosystem_nestfinance_h2")],
-    nestlocal: [t("ecosystem_nestlocal_h1"), t("ecosystem_nestlocal_h2")],
     nestjourney: [t("ecosystem_nestjourney_h1"), t("ecosystem_nestjourney_h2")],
   };
 
@@ -197,7 +192,7 @@ export function Ecosystem() {
             </div>
           </div>
 
-          <div className="-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 no-scrollbar md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+          <div className="-mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 no-scrollbar md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0">
             {futureProducts.map((app, idx) => {
               const statusLabel = t(app.badgeLabelKey || "ecosystem_status_soon");
               return (

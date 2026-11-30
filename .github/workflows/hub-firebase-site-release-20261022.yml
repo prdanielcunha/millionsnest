@@ -1,3 +1,4 @@
+# Public portfolio focus: MusicScale, NestFinance, NestJourney.
 # Editorial release: approved product icon catalog regression fixed.
 # Editorial public pages release — 2026-11-30; exact revision deployment marker.
 # Publish the assisted MusicScale first-access trial recovery using the existing Hosting pipeline.
@@ -47,6 +48,7 @@ jobs:
           npx tsx scripts/test_musicscale_sales_truth.ts
           node --import tsx scripts/test_trial_first_acquisition.ts
           node --import tsx scripts/test_growth_landing_20261130.ts
+          node --import tsx scripts/test_hub_product_positioning.ts
           # Validate the complete trial-first commercial journey before Hosting promotion.
           npx tsx scripts/test_firebase_hosting_cloudrun_policy.ts
 

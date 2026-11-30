@@ -1,17 +1,16 @@
 import { useTranslation } from "react-i18next";
-import { ECOSYSTEM_APPS } from "../lib/apps.js";
+import { getPublicProductApps } from "../lib/apps.js";
 import { AudioLines, MapPin, Radio } from "lucide-react";
 import { MillionsNestLogo } from "./MillionsNestLogo.js";
 
 // Product icons follow the approved central catalog; only MusicScale uses its optimized official variant.
-const productIconAssets = Object.fromEntries(ECOSYSTEM_APPS.map(app => [app.id, app.iconAsset]));
+const productIconAssets = Object.fromEntries(getPublicProductApps().map(app => [app.id, app.iconAsset]));
 productIconAssets.musicscale = '/brand/musicscale/v1/mark-192.png';
 
 const nodes = [
-  {id:'musicscale',name:'MusicScale',x:25,y:21},
-  {id:'nestfinance',name:'NestFinance',x:75,y:21},
-  {id:'nestjourney',name:'NestJourney',x:25,y:79},
-  {id:'nestlocal',name:'NestLocal',x:75,y:79},
+  {id:'musicscale',name:'MusicScale',x:50,y:17},
+  {id:'nestfinance',name:'NestFinance',x:25,y:82},
+  {id:'nestjourney',name:'NestJourney',x:75,y:82},
 ] as const;
 
 /** Illustrative ecosystem architecture, not a live telemetry display. */
@@ -30,7 +29,7 @@ export function ProductMotionStage() {
         <MillionsNestLogo markOnly className="h-12 w-12 sm:h-14 sm:w-14"/><span className="mt-2 text-[10px] font-semibold text-[#D9D1FF]">Hub</span>
       </div>
       {nodes.map(n=>{
-        const app=ECOSYSTEM_APPS.find(a=>a.id===n.id);
+        const app=getPublicProductApps().find(a=>a.id===n.id);
         const asset=productIconAssets[n.id];
         return <div key={n.id} className="absolute flex w-[42%] max-w-[176px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-[#121622] px-2 py-3 text-center shadow-[0_12px_30px_rgba(0,0,0,.25)] sm:py-4" style={{left:n.x+'%',top:n.y+'%'}}>
           {asset?<img src={asset} alt="" width={34} height={34} className="h-8 w-8 object-contain"/>:<MapPin className="h-8 w-8 text-[#A99BFF]" aria-hidden="true"/>}
