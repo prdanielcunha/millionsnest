@@ -112,13 +112,13 @@ export function Ecosystem() {
   };
 
   return (
-    <section id="ecossistema" className="relative overflow-hidden border-b border-white/[0.06] bg-[#070A10] py-24 md:py-32">
+    <section id="ecossistema" className="relative overflow-hidden border-b border-white/[0.06] bg-[#070A10] py-12 md:py-16">
       <div className="absolute left-1/2 top-1/3 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-[#2B85EB]/[0.05] blur-[140px]" />
       <div className="relative z-10 mx-auto max-w-7xl px-6">
         <div className="grid gap-8 lg:grid-cols-[1fr_.55fr] lg:items-end">
           <div className="max-w-4xl">
             <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6EAFFF]">{t("eco_tag")}</div>
-            <h2 className="mt-5 text-4xl font-semibold leading-[1.02] tracking-[-0.05em] text-white md:text-6xl">
+            <h2 className="mt-5 text-3xl font-semibold leading-[1.05] tracking-[-0.045em] text-white md:text-5xl">
               <Trans i18nKey="landing:eco_title" components={{ 1: <span className="text-[#8D98A8]" /> }} />
             </h2>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[#8792A1]">{t("eco_desc")}</p>

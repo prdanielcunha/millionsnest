@@ -14,8 +14,8 @@ export function EscalasMockup() {
         <div className="flex flex-col gap-5 w-full items-center">
           <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center">
             <img 
-              src="/LogoIconMusicScale-1.png" 
-              onError={(e) => { e.currentTarget.src = '/logo.png'; }} 
+              src="/brand/musicscale/v1/mark-192.png" onError={event=>{event.currentTarget.onerror=null;event.currentTarget.src="/LogoIconMusicScale-1.png";}} 
+               
               alt="MusicScale"
               className="w-full h-full object-contain"
             />

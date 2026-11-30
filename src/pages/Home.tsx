@@ -1,4 +1,4 @@
-import { useEffect, Suspense, lazy } from "react";
+import { useEffect, useState, Suspense, lazy } from "react";
 import { useLocation, Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Navbar } from "../components/Navbar.js";
@@ -25,7 +25,8 @@ function SectionFallback() {
 export function Home() {
   const { hash } = useLocation();
   const { user, loading: authLoading } = useAuth();
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common','landing']);
+  const [expanded,setExpanded] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !user) trackPublicHomeView();
@@ -33,11 +34,14 @@ export function Home() {
 
   useEffect(() => {
     if (hash) {
-      setTimeout(() => document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' }), 100);
+      const target = hash.slice(1);
+      if (['produto','action-os-demo','como-comecar'].includes(target)) setExpanded(true);
+      const timer = window.setTimeout(() => document.getElementById(target)?.scrollIntoView({block:'start'}), 180);
+      return () => window.clearTimeout(timer);
     } else {
       window.scrollTo(0, 0);
     }
-  }, [hash]);
+  }, [hash,expanded]);
 
   if (authLoading) {
     return (
@@ -57,15 +61,22 @@ export function Home() {
       <Navbar />
       <Hero />
       <Suspense fallback={<SectionFallback />}>
-        <SocialProof />
-        <Problem />
-        <ActionOsShowcase />
-        <Flagship />
-        <CustomerSuccess />
         <Ecosystem />
+        <Problem />
         <Vision />
+        <div className="mx-auto max-w-6xl px-5 py-8 sm:px-6">
+          <details open={expanded} onToggle={event=>setExpanded(event.currentTarget.open)} className="rounded-2xl border border-white/10 bg-[#0A0C13]">
+            <summary className="cursor-pointer px-5 py-5 text-base font-semibold text-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#A99BFF]">{t('landing:editorial_more')}</summary>
+            {expanded && <Suspense fallback={<SectionFallback />}>
+              <SocialProof />
+              <ActionOsShowcase />
+              <Flagship />
+              <CustomerSuccess />
+              <Guarantee />
+            </Suspense>}
+          </details>
+        </div>
         <FAQ />
-        <Guarantee />
         <Footer />
         <SalesChat />
       </Suspense>

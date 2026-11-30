@@ -98,7 +98,7 @@ function CreateScaleVisual() {
   );
 }
 
-function RepertoireVisual() {
+export function RepertoireVisual() {
   const { t } = useTranslation(["musicscale"]);
   const songs = [
     { title: t("demo_visual.song_one", "Canção de Esperança"), keyName: "G", bpm: "72" },

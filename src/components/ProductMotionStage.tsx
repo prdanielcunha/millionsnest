@@ -22,7 +22,7 @@ export function ProductMotionStage() {
       <div className="relative flex items-center justify-between border-b border-white/[0.07] bg-[#090D14]/90 px-4 py-3.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.035]">
-            <img src="/LogoIconMusicScale-1.png" alt="" aria-hidden="true" className="h-5 w-5 object-contain" />
+            <img src="/brand/musicscale/v1/mark-192.png" onError={event=>{event.currentTarget.onerror=null;event.currentTarget.src="/LogoIconMusicScale-1.png";}} alt="" aria-hidden="true" className="h-5 w-5 object-contain" />
           </div>
           <div className="min-w-0">
             <p className="truncate text-[10px] font-semibold uppercase tracking-[0.17em] text-[#667181]">
