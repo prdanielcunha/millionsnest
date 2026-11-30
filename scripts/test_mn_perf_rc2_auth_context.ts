@@ -202,7 +202,7 @@ function runTests() {
   assert(isCurrentFnBlock.includes('eventSequence === authEventSequence'), "59. isCurrentAuthEvent compara eventSequence com authEventSequence");
 
   // 60
-  const afterGetDoc = content.substring(content.indexOf('const userSnap = await withTimeout(getDoc(userRef)'), content.indexOf('if (userSnap.exists())'));
+  const afterGetDoc = content.substring(content.indexOf('const userSnap = await withTimeout(getDoc(userRef)'), content.indexOf('const existingProfile = userSnap.data()'));
   assert(afterGetDoc.includes('if (!isCurrentAuthEvent()) return'), "60. existe verificação após getDoc(userRef)");
 
   // 61
@@ -281,6 +281,13 @@ function runTests() {
   assert(
     forbiddenWriteApis.every(api => !testSource.includes(`fs.${api}(`)),
     '79. nenhum arquivo é escrito pelo teste'
+  );
+
+  assert(
+    content.includes('if (existingProfile && (!hasUnassignedProfile || parsedRedirect.valid))') &&
+    content.includes('!existingProfile.organizations?.length') &&
+    content.includes("reasonCode === 'ACCOUNT_SETUP_REQUIRED'"),
+    '80. perfil sem organização entra no cadastro, preservando convites'
   );
 
   console.log(`\nTests completed: ${passed} passed, ${failed} failed.`);

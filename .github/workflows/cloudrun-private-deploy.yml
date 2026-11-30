@@ -1,3 +1,4 @@
+# Editorial public pages release — 2026-11-30; exact revision deployment marker.
 # Exact production redeploy marker — no runtime behavior change.
 name: Cloud Run Private Deploy
 
