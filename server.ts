@@ -60,7 +60,7 @@ import {
   parsePublicHomeAnalyticsPayload,
   toPublicHomeAnalyticsDocument,
 } from './src/server/services/PublicHomeAnalyticsService.js';
-import { summarizeGrowthEvents, type GrowthAnalyticsEvent } from './src/server/services/GrowthFunnelService.js';
+import { summarizeGrowthEvents, readMusicScaleTrialCounts, type GrowthAnalyticsEvent } from './src/server/services/GrowthFunnelService.js';
 import { resolveNestAffiliateRetryAfterSeconds } from './src/server/services/NestAffiliateRetryAfterPolicy.js';
 import { ensureNestAffiliateMeliToken } from './src/server/services/NestAffiliateMeliTokenService.js';
 import {safeMeliLink,resolveMeliLanding,itemIdFromMeliUrl,officialMeliItem,catalogIdFromMeliUrl,officialMeliCatalog} from './src/server/services/NestAffiliateSmartLinkService.js';
@@ -2309,6 +2309,7 @@ async function startServer() {
       });
 
       const summary = summarizeGrowthEvents(events, windowDays);
+      const trialCounts = await readMusicScaleTrialCounts(dbInstance, start, admin.firestore.Timestamp.now());
       const recentEvents = events.slice(0, 250);
 
       res.setHeader('Cache-Control', 'private, no-store');
@@ -2316,6 +2317,7 @@ async function startServer() {
         windowDays,
         truncated: snapshot.size >= maxEvents,
         summary,
+        trialCounts,
         recentEvents,
       });
     } catch (error) {
