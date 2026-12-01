@@ -34,13 +34,14 @@ export function HubAppLaunchpad({
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_0%,rgba(43,133,235,.18),transparent_42%)]" />
 
       <div className="relative">
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#86BEFF]">
-          {t('onboarding.kicker')}
+        <p className="text-xs font-semibold tracking-wide text-[#C1DFFF]">
+          {t('landing:access_my_apps')}
         </p>
 
         <div className="mt-2 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <h3 className="text-2xl font-semibold tracking-[-0.035em] text-white md:text-3xl">
+            <h3 className="flex items-center gap-3 text-2xl font-semibold tracking-[-0.035em] text-white md:text-3xl">
+              {single && <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04]">{single.app.id === 'musicscale' ? <img src="/brand/musicscale/v1/mark-192.png" alt="" className="h-8 w-8 object-contain"/> : <EcosystemAppIcon app={single.app} iconClassName="h-6 w-6" assetClassName="h-8 w-8"/>}</span>}
               {single ? t('onboarding.open_app', { app: single.app.name }) : t('onboarding.multiple_title')}
             </h3>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#93A0B0]">
@@ -94,7 +95,7 @@ export function HubAppLaunchpad({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-white">{experience.app.name}</p>
+                  <p className="break-words text-sm font-semibold text-white">{experience.app.name}</p>
                   <button
                     type="button"
                     onClick={() => onViewApp(experience)}
