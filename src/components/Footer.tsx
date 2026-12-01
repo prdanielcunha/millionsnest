@@ -70,6 +70,7 @@ export function Footer() {
           <div>
             <h4 className="font-semibold text-sm text-[#F5F7FA] mb-6 tracking-wide">{t('footer_solutions')}</h4>
             <ul className="space-y-4">
+              <li><Link to="/login" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#C9BCFF] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9BCFF]">{t('landing:access_my_apps')}</Link></li>
               {apps.map(app => (
                 <li key={`footer-${app.id}`} className="min-w-0">
                   {app.status === 'active' && app.landingRoute ? (
