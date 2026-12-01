@@ -14,13 +14,17 @@ const profiles = [
   ...['pt','en','es'].map(locale => ({engine:webkit,name:'webkit-390-'+locale,width:390,mobile:true,locale})),
   ...['en','es'].map(locale => ({engine:chromium,name:'chromium-1440-'+locale,width:1440,mobile:false,locale}))
 ];
-for (const profile of profiles) {
+const selectedProfiles = process.env.LIVE_ACCESS_SMOKE === '1' ? profiles.filter(p=>['chromium-1440','chromium-390','webkit-390-pt'].includes(p.name)) : profiles;
+for (const profile of selectedProfiles) {
   const browser=await profile.engine.launch({headless:true});
   try {
     const ctx=await browser.newContext({locale:profile.locale,viewport:{width:profile.width,height:profile.mobile?844:1000},deviceScaleFactor:1,isMobile:profile.mobile,hasTouch:profile.mobile,reducedMotion:'reduce'});
     await ctx.addInitScript(locale=>localStorage.setItem('mn_locale',locale),profile.locale);
     // Read-only candidate; do not send analytics or requests to production.
-    await ctx.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+    await ctx.route('**/*',route=>{
+      const req=route.request(), url=new URL(req.url());
+      return url.origin===new URL(base).origin && !url.pathname.startsWith('/api/') && ['GET','HEAD'].includes(req.method()) ? route.continue() : route.abort();
+    });
     const page=await ctx.newPage();page.setDefaultTimeout(20000);
     const copy=locales[profile.locale];
     const go=async path=>{const response=await page.goto(base+path,{waitUntil:'domcontentloaded'});assert.ok(response?.ok(),profile.name+' '+path)};
