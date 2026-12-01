@@ -1,3 +1,4 @@
+# Finalize faithful MusicScale auxiliary screens with exact release QA.
 # MusicScale authentic public previews: exact revision Hosting release.
 # Public portfolio focus: MusicScale, NestFinance, NestJourney.
 # Editorial release: approved product icon catalog regression fixed.
@@ -148,7 +149,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/mn-browser" --no-save --no-audit --no-fund playwright@1.51.1
           cp scripts/smoke_public_growth.mjs "$RUNNER_TEMP/mn-browser/"
           "$RUNNER_TEMP/mn-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
-          VERIFY_AUTHENTIC_PREVIEWS=1 SMOKE_ARTIFACT_DIR="$GITHUB_WORKSPACE/browser-smoke-artifacts" node "$RUNNER_TEMP/mn-browser/smoke_public_growth.mjs"
+          VERIFY_AUTHENTIC_PREVIEWS=1 VERIFY_AUTHENTIC_AUXILIARY=1 SMOKE_ARTIFACT_DIR="$GITHUB_WORKSPACE/browser-smoke-artifacts" node "$RUNNER_TEMP/mn-browser/smoke_public_growth.mjs"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

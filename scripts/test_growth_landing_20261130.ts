@@ -31,7 +31,7 @@ assert.match(read('src/components/Pricing.tsx'),/<details[\s\S]*?pricing_compare
 console.log('PASS compact editorial heroes, catalog-first layout, and optional details');
 
 const authentic=read('src/components/MusicScaleAuthenticPreview.tsx');
-for(const marker of ['public-ms-repertoire','public-ms-team','public-ms-performance','public-ms-dashboard','Vitória No Deserto','Digno de Tudo / Te Exaltamos','O Encontro','Ele vem','Demonstração ilustrativa']) assert.ok(authentic.includes(marker), marker);
+for(const marker of ['public-ms-repertoire','public-ms-team','public-ms-performance','public-ms-dashboard','public-ms-create-scale','public-ms-notification','Vitória No Deserto','Digno de Tudo / Te Exaltamos','O Encontro','Ele vem','Demonstração ilustrativa']) assert.ok(authentic.includes(marker), marker);
 for(const path of ['src/components/DashboardMockup.tsx','src/components/EscalasMockup.tsx','src/components/Ecosystem.tsx','src/components/MusicScaleGuidedDemo.tsx','src/components/MusicScaleGrowthShowcase.tsx']) assert.match(read(path),/MusicScaleAuthenticPreview/);
 assert.doesNotMatch(authentic,/import[^\n]*(firestore|firebase)|<img/i);
 assert.doesNotMatch(read('src/components/DashboardMockup.tsx'),/telas\.png/);

@@ -1,16 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  Bell,
-  CalendarDays,
-  Check,
-  ChevronRight,
-  CircleHelp,
-  Clock3,
-  MapPin,
-  Plus,
-} from "lucide-react";
+import { ChevronRight } from "lucide-react";
+
 import { useTranslation } from "react-i18next";
-import { AuthenticRepertoire, AuthenticTeam, AuthenticPerformance, AuthenticDashboard } from "./MusicScaleAuthenticPreview.js";
+import { AuthenticRepertoire, AuthenticTeam, AuthenticPerformance, AuthenticDashboard, AuthenticCreateScale, AuthenticNotification } from "./MusicScaleAuthenticPreview.js";
 
 export interface MusicScaleDemoStep {
   step: string;
@@ -24,119 +16,11 @@ interface MusicScaleGuidedDemoProps {
   onSelectStep: (index: number) => void;
 }
 
-function FrameHeader({ title, kicker }: { title: string; kicker: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3 sm:px-5">
-      <div className="min-w-0">
-        <div className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#637083]">{kicker}</div>
-        <div className="mt-1 truncate text-[12px] font-semibold text-white sm:text-sm">{title}</div>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <span className="h-2 w-2 rounded-full bg-emerald-300" />
-        <span className="text-[8px] font-semibold text-[#788596]">MusicScale</span>
-      </div>
-    </div>
-  );
-}
-
-function CreateScaleVisual() {
-  const { t } = useTranslation(["musicscale"]);
-  return (
-    <div className="h-full bg-[#07090D]">
-      <FrameHeader title={t("demo_visual.create_title", "Nova Escala de Músicas")} kicker={t("demo_visual.product_ui", "INTERFACE DO PRODUTO")} />
-      <div className="p-4 sm:p-5">
-        <div className="flex gap-3 overflow-hidden border-b border-white/[0.07] pb-3">
-          {[
-            t("demo_visual.event", "Evento"),
-            t("demo_visual.band", "Banda"),
-            t("demo_visual.repertoire", "Repertório"),
-            t("demo_visual.review", "Revisão"),
-          ].map((label, index) => (
-            <div key={label} className={`shrink-0 text-[9px] font-semibold ${index === 0 ? "text-[#6FAEFF]" : "text-[#596576]"}`}>
-              {label}
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-white/[0.08] bg-[#111723] p-3">
-            <div className="text-[7px] font-bold uppercase tracking-[0.16em] text-[#667487]">{t("demo_visual.date", "Data")}</div>
-            <div className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-white">
-              <CalendarDays className="h-3.5 w-3.5 text-[#6FAEFF]" /> 13/09/2026
-            </div>
-          </div>
-          <div className="rounded-xl border border-white/[0.08] bg-[#111723] p-3">
-            <div className="text-[7px] font-bold uppercase tracking-[0.16em] text-[#667487]">{t("demo_visual.time", "Horário")}</div>
-            <div className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-white">
-              <Clock3 className="h-3.5 w-3.5 text-[#6FAEFF]" /> 19:00
-            </div>
-          </div>
-          <div className="rounded-xl border border-white/[0.08] bg-[#111723] p-3">
-            <div className="text-[7px] font-bold uppercase tracking-[0.16em] text-[#667487]">{t("demo_visual.location", "Local")}</div>
-            <div className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-white">
-              <MapPin className="h-3.5 w-3.5 text-[#6FAEFF]" /> {t("demo_visual.main_temple", "Templo Principal")}
-            </div>
-          </div>
-        </div>
-        <div className="mt-3 rounded-xl border border-[#2B85EB]/20 bg-[#2B85EB]/[0.06] p-3">
-          <div className="text-[7px] font-bold uppercase tracking-[0.16em] text-[#7CB7FF]">{t("demo_visual.event_type", "Tipo de evento")}</div>
-          <div className="mt-1.5 text-[11px] font-semibold text-white">{t("demo_visual.sunday_service", "Culto de Domingo")}</div>
-        </div>
-        <div className="mt-5 flex items-center justify-end gap-2">
-          <div className="rounded-xl border border-white/[0.08] px-3 py-2 text-[9px] font-semibold text-[#8B96A5]">{t("demo_visual.save_draft", "Salvar rascunho")}</div>
-          <div className="rounded-xl bg-white px-3 py-2 text-[9px] font-semibold text-[#07090D]">{t("demo_visual.next", "Avançar")}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
+function CreateScaleVisual() { return <AuthenticCreateScale/>; }
 
 export function RepertoireVisual({hero=false}: {hero?:boolean} = {}) { return <AuthenticRepertoire compact={hero}/>; }
 
-function NotificationsVisual() {
-  const { t } = useTranslation(["musicscale"]);
-  return (
-    <div className="h-full bg-[#07090D]">
-      <FrameHeader title={t("demo_visual.notifications_title", "Notificações")} kicker={t("demo_visual.product_ui", "INTERFACE DO PRODUTO")} />
-      <div className="p-4 sm:p-5">
-        <div className="rounded-2xl border border-[#6166FF]/20 bg-[#6166FF]/[0.055] p-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#6166FF]/15">
-              <Bell className="h-4 w-4 text-[#AAA8FF]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-semibold text-white">{t("demo_visual.assigned_notification", "Você foi escalado")}</span>
-                <span className="rounded-full bg-[#2B85EB]/10 px-2 py-0.5 text-[7px] font-bold uppercase tracking-[0.12em] text-[#8EC2FF]">{t("demo_visual.new", "Novo")}</span>
-              </div>
-              <div className="mt-1 text-[9px] text-[#8994A3]">{t("demo_visual.sunday_service", "Culto de Domingo")} · 19:00</div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span className="rounded-lg border border-white/[0.07] bg-white/[0.03] px-2 py-1 text-[8px] text-[#9AA5B4]">{t("demo_visual.role_vocal", "Vocal")}</span>
-                <span className="rounded-lg border border-white/[0.07] bg-white/[0.03] px-2 py-1 text-[8px] text-[#9AA5B4]">5 {t("demo_visual.songs", "músicas")}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          <div className="rounded-xl border border-emerald-400/15 bg-emerald-400/[0.05] p-3 text-center">
-            <Check className="mx-auto h-4 w-4 text-emerald-300" />
-            <div className="mt-2 text-[8px] font-semibold text-emerald-200">{t("demo_visual.confirm", "Confirmar")}</div>
-          </div>
-          <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.05] p-3 text-center">
-            <CircleHelp className="mx-auto h-4 w-4 text-amber-300" />
-            <div className="mt-2 text-[8px] font-semibold text-amber-200">{t("demo_visual.maybe", "Ainda não sei")}</div>
-          </div>
-          <div className="rounded-xl border border-red-400/15 bg-red-400/[0.05] p-3 text-center">
-            <span className="mx-auto flex h-4 w-4 items-center justify-center text-[13px] text-red-300">×</span>
-            <div className="mt-2 text-[8px] font-semibold text-red-200">{t("demo_visual.decline", "Não poderei")}</div>
-          </div>
-        </div>
-        <p className="mt-4 text-[8px] leading-relaxed text-[#667283]">
-          {t("demo_visual.notification_note", "A equipe recebe o contexto da escala e responde sem depender de mensagens espalhadas.")}
-        </p>
-      </div>
-    </div>
-  );
-}
+function NotificationsVisual() { return <AuthenticNotification/>; }
 
 function ConfirmationsVisual() { return <AuthenticTeam/>; }
 function PerformanceVisual() { return <AuthenticPerformance interactive/>; }
