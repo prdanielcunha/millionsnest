@@ -1,0 +1,45 @@
+name: Candidate App Access Browser QA
+on:
+  pull_request:
+    branches: [main, production]
+    paths:
+      - 'src/components/Hero.tsx'
+      - 'src/components/Ecosystem.tsx'
+      - 'src/pages/MusicScaleLanding.tsx'
+      - 'src/components/dashboard/HubAppLaunchpad.tsx'
+      - 'scripts/smoke_candidate_app_access.mjs'
+      - '.github/workflows/candidate-app-access-browser.yml'
+permissions:
+  contents: read
+jobs:
+  candidate-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Build exact candidate with no live credentials
+        run: |
+          npm ci
+          npm run build
+      - name: Install isolated real browsers
+        run: |
+          mkdir -p "$RUNNER_TEMP/mn-access-browser"
+          npm install --prefix "$RUNNER_TEMP/mn-access-browser" --no-save --no-audit --no-fund playwright@1.51.1
+          cp scripts/smoke_candidate_app_access.mjs "$RUNNER_TEMP/mn-access-browser/"
+          "$RUNNER_TEMP/mn-access-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Browser matrix, login routing and screenshots
+        env:
+          SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/browser-access-artifacts
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/mn-preview.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/mn-access-browser/smoke_candidate_app_access.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-app-access-browser-evidence
+          path: browser-access-artifacts/
+          retention-days: 7
