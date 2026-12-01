@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { chromium, webkit } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+const base = process.env.CANDIDATE_URL || 'http://127.0.0.1:4173';
+const output = process.env.SMOKE_ARTIFACT_DIR || 'browser-access-artifacts';
+await mkdir(output,{recursive:true});
+const locales = {
+  pt: { title:'Já utiliza nossos aplicativos?', enter:'Entrar no MusicScale', apps:'Acessar meus aplicativos', explore:'Explorar produtos' },
+  en: { title:'Already using our apps?', enter:'Sign in to MusicScale', apps:'Access my apps', explore:'Explore products' },
+  es: { title:'¿Ya utilizas nuestras aplicaciones?', enter:'Entrar en MusicScale', apps:'Acceder a mis aplicaciones', explore:'Explorar productos' }
+};
+const profiles = [
+  ...[320,390,430,768,834,1024,1280,1440].map(width => ({engine:chromium, name:'chromium-'+width, width, mobile:width<500, locale:'pt'})),
+  ...['pt','en','es'].map(locale => ({engine:webkit,name:'webkit-390-'+locale,width:390,mobile:true,locale})),
+  ...['en','es'].map(locale => ({engine:chromium,name:'chromium-1440-'+locale,width:1440,mobile:false,locale}))
+];
+for (const profile of profiles) {
+  const browser=await profile.engine.launch({headless:true});
+  try {
+    const ctx=await browser.newContext({locale:profile.locale,viewport:{width:profile.width,height:profile.mobile?844:1000},deviceScaleFactor:1,isMobile:profile.mobile,hasTouch:profile.mobile,reducedMotion:'reduce'});
+    await ctx.addInitScript(locale=>localStorage.setItem('mn_locale',locale),profile.locale);
+    // Read-only candidate; do not send analytics or requests to production.
+    await ctx.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+    const page=await ctx.newPage();page.setDefaultTimeout(20000);
+    const copy=locales[profile.locale];
+    const go=async path=>{const response=await page.goto(base+path,{waitUntil:'domcontentloaded'});assert.ok(response?.ok(),profile.name+' '+path)};
+    const checkWidth=async()=>{const width=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,viewport:innerWidth}));assert.ok(width.doc<=width.viewport+2,profile.name+' overflow '+JSON.stringify(width))};
+    const checkAction=async locator=>{
+      await locator.waitFor({state:'visible'});
+      await locator.scrollIntoViewIfNeeded();
+      const box=await locator.boundingBox();assert.ok(box&&box.height>=43&&box.width>=44,profile.name+' touch target '+JSON.stringify(box));
+      assert.ok(box.x>=-2&&box.x+box.width<=profile.width+2,profile.name+' clipped action '+JSON.stringify(box));
+      await locator.click({trial:true});
+    };
+    const shot=async name=>{await page.screenshot({path:output+'/'+profile.name+'-'+name+'.png',fullPage:true,animations:'disabled'});};
+    await go('/');
+    const access=page.locator('#acessar-apps');
+    await access.getByRole('heading',{name:copy.title,exact:true}).waitFor();
+    const enter=access.getByRole('link',{name:copy.enter,exact:true});
+    const apps=access.getByRole('link',{name:copy.apps,exact:true});
+    await checkAction(enter);await checkAction(apps);
+    await page.locator('a[href="#ecossistema"]').first().waitFor();
+    await page.locator('#ecossistema').getByRole('link',{name:copy.enter,exact:true}).waitFor();
+    await checkWidth();await shot('home');
+    await enter.click();
+    await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')==='/apps/musicscale/launch');
+    await page.locator('input[type=email]').waitFor();
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('purchase_intent')),null);
+    await checkWidth();await shot('login');
+    await go('/');await apps.click();
+    await page.waitForURL(url=>url.pathname==='/login'&&!url.searchParams.has('next'));
+    await go('/musicscale');
+    const landingEnter=page.getByRole('link',{name:copy.enter,exact:false}).first();
+    await checkAction(landingEnter);await checkWidth();await shot('music');
+    await landingEnter.click();await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')==='/apps/musicscale/launch');
+    console.log('PASS '+profile.name+': public home, catalog, direct launch, ordinary login, landing, no purchase intent, no clipped action or horizontal overflow');
+  }finally{await browser.close()}
+}
