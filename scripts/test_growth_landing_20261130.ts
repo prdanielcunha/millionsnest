@@ -36,3 +36,29 @@ for(const path of ['src/components/DashboardMockup.tsx','src/components/EscalasM
 assert.doesNotMatch(authentic,/import[^\n]*(firestore|firebase)|<img/i);
 assert.doesNotMatch(read('src/components/DashboardMockup.tsx'),/telas\.png/);
 console.log('PASS shared code-rendered MusicScale previews');
+
+// Returning users must be able to enter without taking a sales or trial detour.
+const accessRoute = '/apps/musicscale/launch';
+for (const path of ['src/components/Hero.tsx','src/components/Ecosystem.tsx','src/pages/MusicScaleLanding.tsx']) {
+  const source = read(path);
+  assert.ok(source.includes('href="' + accessRoute + '"'), path + ': direct secure launch');
+  assert.match(source, /access_musicscale/);
+  assert.match(source, /focus-visible:outline/);
+}
+assert.match(hero, /access_my_apps/);
+assert.match(hero, /brand\/musicscale\/v1\/mark-192\.png/);
+assert.match(read('src/components/Ecosystem.tsx'), /<motion\.article/);
+assert.doesNotMatch(read('src/components/Ecosystem.tsx'), /<motion\.button/);
+assert.match(read('src/components/Ecosystem.tsx'), /ecosystem_live/);
+assert.match(read('src/components/Navbar.tsx'), /access_my_apps/);
+assert.match(read('src/components/Footer.tsx'), /access_my_apps/);
+const launchpad = read('src/components/dashboard/HubAppLaunchpad.tsx');
+assert.match(launchpad, /experience\.installed === true/);
+assert.match(launchpad, /experience\.canOpen === true/);
+assert.match(launchpad, /experience\.isOperational === true/);
+assert.match(launchpad, /access_open_short/);
+for (const lang of ['pt','en','es']) {
+  const copy = read('src/packages/i18n/locales/' + lang + '.ts');
+  for (const key of ['access_existing_title','access_existing_desc','access_musicscale','access_my_apps','access_music_hint','access_open_short']) assert.ok(copy.includes(key + ':'), lang + ': ' + key);
+}
+console.log('PASS returning customer access and preserved public catalog');
