@@ -21,7 +21,7 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const navigate = useNavigate();
-  const { t } = useTranslation(['common']);
+  const { t } = useTranslation(['common', 'landing']);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -395,6 +395,7 @@ export function Navbar() {
                 <Link to="/musicscale" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_musicscale', 'MusicScale')}</Link>
                 <a href="/#principios" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_features', 'Por que MillionsNest')}</a>
                 <a href="/#ecossistema" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_ecosystem', 'Ecossistema')}</a>
+                <Link to="/login" className="flex min-h-12 items-center gap-3 rounded-xl border border-[#A99BFF]/25 bg-[#A99BFF]/10 px-4 py-3 text-base font-semibold text-[#E1D8FF]" onClick={() => setMobileMenuOpen(false)}><LayoutGrid className="h-5 w-5" aria-hidden="true"/>{t('landing:access_my_apps')}</Link>
                 <a href="/musicscale#pricing-section" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_pricing', 'Planos')}</a>
                 <hr className="border-white/10 my-2" />
               </>
