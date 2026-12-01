@@ -60,7 +60,7 @@ const FAQItem = ({ question, answer }: { question: string, answer: string }) => 
 };
 
 export function MusicScaleLanding() {
-  const { t, i18n } = useTranslation(["musicscale", "common"]);
+  const { t, i18n } = useTranslation(["musicscale", "common", "landing"]);
   const demoLang = (i18n.resolvedLanguage || i18n.language || 'pt').split('-')[0];
   const navigate = useNavigate();
   const { hash, search } = useLocation();
