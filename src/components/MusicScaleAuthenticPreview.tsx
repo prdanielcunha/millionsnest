@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AudioLines, Bell, BookOpen, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Clock, Copy, Gauge, LayoutGrid, MapPin, Menu, Music2, Pencil, Play, Plus, TimerReset, Trash2, UserRound, UsersRound, X } from 'lucide-react';
+import { AudioLines, Bell, BookOpen, CalendarDays, CalendarPlus, CheckCircle2, ChevronDown, HelpCircle, Mail, XCircle, ChevronLeft, ChevronRight, Clock, Copy, Gauge, LayoutGrid, MapPin, Menu, Music2, Pencil, Play, Plus, TimerReset, Trash2, UserRound, UsersRound, X } from 'lucide-react';
 
 // Public, isolated sample UI. Source reference: musicscale production 54c0b536:
 // ScaleDetailModal, TeamStatusSummary, ChordsViewerModal, MusicianQuickTools, BottomNav.
@@ -126,5 +126,56 @@ export function AuthenticDashboard() {
     <div className="grid grid-cols-4 gap-1.5">{tools.map(([Icon,label])=><div key={label} className="flex min-h-[72px] min-w-0 flex-col justify-between gap-2 rounded-2xl border border-white/[.075] bg-[#111821]/85 p-2 text-left"><Icon className="h-5 w-5 text-[#55ccd9]"/><span className="break-words text-[10px] font-semibold leading-3">{label}</span></div>)}</div>
     <div className="mt-5 rounded-[20px] border border-white/10 bg-[#17171D] p-4"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">{l('Agenda livre','Free schedule','Agenda libre')}</p><h4 className="mt-3 text-[22px] font-extrabold leading-tight tracking-tight">{l('Vamos preparar o próximo culto?','Ready to prepare the next service?','¿Preparamos el próximo culto?')}</h4><p className="mt-3 text-[14px] text-slate-400">{l('Você não tem compromissos próximos.','You have no upcoming commitments.','No tienes compromisos próximos.')}</p><div className="mt-4 rounded-[13px] bg-gradient-to-r from-[#4f8cff] to-[#6960f5] px-3 py-3 text-center text-[12px] font-bold">{l('Criar próxima escala','Create next schedule','Crear próxima escala')}</div><div className="mt-2 rounded-[13px] border border-white/10 bg-white/[.035] px-3 py-2.5 text-center text-[12px] font-semibold">{l('Escolher escala para repetir','Choose a schedule to repeat','Elegir turno para repetir')}</div></div>
     </div><div className="mx-3 mb-3 grid grid-cols-5 gap-0.5 rounded-[28px] border border-white/[.09] bg-gradient-to-b from-[#18181d] to-[#09090c] p-1.5">{nav.map(([Icon,label],i)=><div key={label} className={'flex min-w-0 flex-col items-center gap-1 rounded-[20px] py-2 '+(i===0?'bg-white/[.08] text-white':i===2?'text-indigo-300':'text-white/50')}><Icon className="h-[18px] w-[18px]"/><span className="max-w-full truncate text-[9px] font-medium">{label}</span></div>)}</div><SampleNote/>
+  </div>;
+}
+
+// Auxiliary previews mirror ModernScaleForm, ScaleNotificationDetailModal and
+// AssignmentResponseActions from MusicScale production. All state stays local.
+export function AuthenticCreateScale() {
+  const l=useCopy();
+  const steps=[l('Evento','Event','Evento'),l('Banda','Band','Banda'),l('Repertório','Setlist','Repertorio'),l('Revisão','Review','Revisión')];
+  const input='mt-1 flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 text-[13px] font-medium text-white/85';
+  const label='text-[11px] font-semibold text-slate-400';
+  const fields=[
+    [l('Culto','Service','Culto'),l('Culto','Service','Culto')],
+    [l('Local','Location','Lugar'),l('Templo principal','Main hall','Templo principal')],
+    [l('Nome do evento','Event name','Nombre del evento'),l('Culto Profético','Prophetic service','Culto profético')],
+    [l('Tempo do evento','Event duration','Duración del evento'),l('2 horas (Padrão)','2 hours (Default)','2 horas (Predeterminado)')]
+  ];
+  return <div data-testid="public-ms-create-scale" className="overflow-hidden rounded-[24px] border border-white/[.08] bg-[#05070D] text-white">
+    <div className="p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3"><div><h3 className="text-[22px] font-black leading-tight tracking-tight">{l('Nova Escala de Músicas','New music schedule','Nueva escala de música')}</h3><p className="mt-1 text-[13px] font-medium text-slate-400">{l('Organize as músicas e prepare seu repertório.','Organize the songs and prepare your setlist.','Organiza las canciones y prepara el repertorio.')}</p><span className="mt-3 inline-block rounded-md bg-indigo-500/10 px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-indigo-300">0 {l('músicas · Banda não vinculada','songs · No linked band','canciones · Banda no vinculada')}</span></div><span className={circle+' h-9 w-9'}><X className="h-5 w-5"/></span></div>
+      <div className="mt-4 flex overflow-x-auto border-b border-white/10">{steps.map((step,index)=><span key={step} className={'shrink-0 border-b-2 px-3 py-3 text-[12px] font-bold tracking-wide '+(index===0?'border-indigo-500 text-indigo-400':'border-transparent text-slate-500')}>{step}</span>)}</div>
+      <div className="mt-5 space-y-5"><div><p className={label}>{l('Data e horário','Date and time','Fecha y hora')}</p><div className="grid grid-cols-[1fr_auto] gap-2"><span className={input}>06/12/2026<CalendarDays className="h-4 w-4 text-slate-400"/></span><span className={input}>09:30<Clock className="h-4 w-4 text-slate-400"/></span></div></div>
+        {fields.map(([name,value])=><div key={name}><p className={label}>{name}</p><div className={input}><span>{value}</span><ChevronDown className="h-4 w-4 shrink-0 text-slate-400"/></div></div>)}
+      </div>
+    </div>
+    <div className="grid grid-cols-2 gap-3 border-t border-white/[.06] p-4"><span className="flex min-h-12 items-center justify-center rounded-xl border border-white/10 bg-white/[.03] text-sm font-semibold text-slate-300">{l('Cancelar','Cancel','Cancelar')}</span><span className="flex min-h-12 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">{l('Avançar','Next','Avanzar')}</span></div><SampleNote/>
+  </div>;
+}
+export function AuthenticNotification() {
+  const l=useCopy();
+  const [response,setResponse]=useState<'accepted'|'maybe'|'declined'|null>(null);
+  const [reason,setReason]=useState('');
+  const [declining,setDeclining]=useState(false);
+  const options=[
+    ['accepted',CheckCircle2,l('Confirmo','I confirm','Confirmo'),'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'],
+    ['maybe',HelpCircle,l('Ainda não sei','Not sure yet','Aún no sé'),'border-amber-500/20 bg-amber-500/10 text-amber-400'],
+    ['declined',XCircle,l('Não poderei','I cannot attend','No podré'),'border-red-500/20 bg-red-500/10 text-red-400']
+  ] as const;
+  const info=[
+    [l('Quando','When','Cuándo'),l('Domingo, 6 de dezembro','Sunday, December 6','Domingo, 6 de diciembre')],
+    [l('Onde','Where','Dónde'),l('Templo principal','Main hall','Templo principal')],
+    [l('Sua função','Your role','Tu función'),l('Teclado','Keyboard','Teclado')]
+  ];
+  return <div data-testid="public-ms-notification" className="overflow-hidden rounded-[24px] border border-white/[.08] bg-[#121214] text-white">
+    <div className="flex items-center justify-between border-b border-white/[.05] p-4"><span className="text-sm font-bold uppercase tracking-widest text-slate-300">{l('Sua escala','Your schedule','Tu escala')}</span><X className="h-5 w-5 text-slate-400"/></div>
+    <div className="space-y-5 p-4 sm:p-5"><div><h3 className="text-[22px] font-bold leading-tight">{l('Você foi escalado para tocar Teclado','You have been assigned to play keyboard','Has sido asignado para tocar teclado')}</h3><h4 className="mt-2 text-base font-medium text-slate-300">{l('Culto Profético','Prophetic service','Culto profético')}</h4></div>
+      <div className="grid gap-4 rounded-2xl border border-white/[.04] bg-white/[.02] p-4">{info.map(([label,value],i)=><div key={label}><p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">{label}</p><p className="text-sm font-medium text-slate-200">{value}</p>{i===0&&<p className="text-sm text-slate-400">09:30</p>}</div>)}</div>
+      <div className="flex flex-col gap-2">{options.map(([id,Icon,label,selected])=><button type="button" aria-pressed={response===id} key={id} onClick={()=>{if(id==='declined'){setDeclining(true);return;}setResponse(id);setDeclining(false)}} className={'flex h-[46px] items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-indigo-400 '+(response===id?selected:'border-transparent bg-white/[.03] text-slate-300 hover:bg-white/[.06]')}><Icon className="h-4 w-4"/>{label}</button>)}
+      {declining&&<div className="rounded-xl border border-white/10 p-3"><label className="block text-xs text-slate-300">{l('Motivo (opcional)','Reason (optional)','Motivo (opcional)')}<textarea value={reason} onChange={e=>setReason(e.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 p-2 text-sm text-white" /></label><div className="mt-2 flex gap-2"><button type="button" onClick={()=>setDeclining(false)} className="min-h-11 flex-1 rounded-lg border border-white/10 text-sm">{l('Cancelar','Cancel','Cancelar')}</button><button type="button" onClick={()=>{setResponse('declined');setDeclining(false);setReason('')}} className="min-h-11 flex-1 rounded-lg bg-red-500/15 text-sm font-semibold text-red-300">{l('Confirmar resposta','Confirm response','Confirmar respuesta')}</button></div></div>}
+      {response&&<p role="status" className="text-center text-[11px] text-slate-400">{l('Resposta simulada, sem envio de dados.','Simulated response, no data sent.','Respuesta simulada, sin envío de datos.')}</p>}</div>
+      <div className="flex items-center gap-2"><span className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-white px-2 text-center text-sm font-bold text-black">{l('Ver escala completa','View full schedule','Ver escala completa')}</span>{[CalendarPlus,Mail,Trash2].map((Icon,i)=><span key={i} className={tool+' h-11 w-10'}><Icon className={'h-4 w-4 '+(i===2?'text-red-400':'')}/></span>)}</div>
+    </div><SampleNote/>
   </div>;
 }

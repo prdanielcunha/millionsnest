@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 
 const base = 'https://www.millionsnest.com';
 const verifyAuthentic = process.env.VERIFY_AUTHENTIC_PREVIEWS === '1';
+const verifyAuxiliary = process.env.VERIFY_AUTHENTIC_AUXILIARY === '1';
 const output = process.env.SMOKE_ARTIFACT_DIR || 'artifacts';
 await mkdir(output,{recursive:true});
 const profiles = [
@@ -50,6 +51,14 @@ for (const profile of profiles) {
       await visible(demo.getByTestId(marker));
       await checkWidth();
     };
+    if(verifyAuxiliary){
+    await selectStep(/crie a escala/i,'public-ms-create-scale'); await shot('create-scale');
+    await selectStep(/notifique a equipe/i,'public-ms-notification');
+    const notification=demo.getByTestId('public-ms-notification');
+    await notification.getByRole('button',{name:'Confirmo',exact:true}).click();
+    assert.equal(await notification.getByRole('button',{name:'Confirmo',exact:true}).getAttribute('aria-pressed'),'true');
+    await shot('notification');
+    }
     await selectStep(/confirmações/i,'public-ms-team'); await shot('team');
     await selectStep(/performance/i,'public-ms-performance'); await shot('performance');
     await selectStep(/conheça o painel/i,'public-ms-dashboard'); await shot('dashboard');
