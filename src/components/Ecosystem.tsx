@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { AuthenticDashboard } from "./MusicScaleAuthenticPreview.js";
-import { ArrowUpRight, BarChart3, Network, Route, Sparkles } from "lucide-react";
+import { ArrowUpRight, BarChart3, Network, Route, Sparkles, LogIn } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ECOSYSTEM_APPS, getPublicProductApps, type EcosystemApp } from "../lib/apps.js";
@@ -10,8 +10,8 @@ function ProductIcon({ app }: { app: EcosystemApp }) {
   if (app.iconAsset) {
     return <img src={app.iconAsset} alt="" aria-hidden="true" draggable={false} className="h-7 w-7 object-contain" />;
   }
-  if (app.id === "nestjourney") return <Route className="h-5 w-5" />;
-  return <img src="/brand/musicscale/v1/mark-192.png" alt="" aria-hidden="true" className="h-6 w-6 object-contain" />;
+  if (app.id === "musicscale") return <img src="/brand/musicscale/v1/mark-192.png" alt="" aria-hidden="true" className="h-8 w-8 object-contain" />;
+  return <Route className="h-5 w-5" aria-hidden="true" />;
 }
 
 function ProductPreview({ appId }: { appId: string }) {
@@ -89,15 +89,10 @@ export function Ecosystem() {
         </div>
 
         {activeProduct && (
-          <motion.button
-            type="button"
+          <motion.article
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            onClick={() => {
-              if (activeProduct.id === "musicscale") trackHomeMusicScaleInterest("ecosystem_live");
-              if (activeProduct.landingRoute) navigate(activeProduct.landingRoute);
-            }}
             className="group relative mt-8 w-full overflow-hidden rounded-[30px] border border-[#2B85EB]/25 bg-[#0A1019] p-4 text-left shadow-[0_35px_90px_rgba(0,0,0,0.28)] transition hover:border-[#2B85EB]/45 sm:p-5"
           >
             <div className="absolute right-[-10%] top-[-30%] h-96 w-96 rounded-full bg-[#2B85EB]/15 blur-[110px]" />
@@ -123,8 +118,9 @@ export function Ecosystem() {
                     ))}
                   </div>
                   <div className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-[#CFE3FF]">
-                    {t("flagship_cta")} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    <button type="button" onClick={() => { if (activeProduct.id === "musicscale") trackHomeMusicScaleInterest("ecosystem_live"); if (activeProduct.landingRoute) navigate(activeProduct.landingRoute); }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#E9E2FF] px-4 py-3 text-sm font-semibold text-[#1C1245] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{t("flagship_cta")} <ArrowUpRight className="h-4 w-4" aria-hidden="true"/></button>
                   </div>
+                  {activeProduct.id === "musicscale" && <div className="mt-2"><a href="/apps/musicscale/launch" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#A99BFF]/30 bg-[#A99BFF]/[0.06] px-4 py-3 text-sm font-semibold text-[#E1D8FF] transition hover:border-[#A99BFF]/70 hover:bg-[#A99BFF]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><LogIn className="h-4 w-4" aria-hidden="true"/>{t("access_musicscale")}</a><p className="mt-2 text-sm leading-relaxed text-[#BAC4D3]">{t("access_music_hint")}</p></div>}
                 </div>
               </div>
 
@@ -132,7 +128,7 @@ export function Ecosystem() {
                 <ProductPreview appId={activeProduct.id} />
               </div>
             </div>
-          </motion.button>
+          </motion.article>
         )}
 
         {activeProducts.filter(app => app.id !== activeProduct?.id).map(app => (

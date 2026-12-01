@@ -60,7 +60,7 @@ const FAQItem = ({ question, answer }: { question: string, answer: string }) => 
 };
 
 export function MusicScaleLanding() {
-  const { t, i18n } = useTranslation(["musicscale", "common"]);
+  const { t, i18n } = useTranslation(["musicscale", "common", "landing"]);
   const demoLang = (i18n.resolvedLanguage || i18n.language || 'pt').split('-')[0];
   const navigate = useNavigate();
   const { hash, search } = useLocation();
@@ -171,6 +171,10 @@ export function MusicScaleLanding() {
               <button type="button" onClick={scrollToDemo} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"><Play className="h-4 w-4" aria-hidden="true"/>{t('musicscale:hero_cta_secondary')}</button>
             </div>
             <p className="mt-3 text-sm text-[#B9C4D3]">{t('musicscale:editorial_trial')}</p>
+            <a href="/apps/musicscale/launch" className="group mt-5 flex min-h-14 items-center gap-3 rounded-2xl border border-[#86BCFF]/30 bg-[#101A2B] px-4 py-3 transition hover:border-[#86BCFF]/70 hover:bg-[#14233A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#86BCFF]">
+              <img src="/brand/musicscale/v1/mark-192.png" alt="" className="h-9 w-9 shrink-0 object-contain"/>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-white">{t('landing:access_musicscale')}</span><span className="mt-1 block text-xs leading-relaxed text-[#B9C4D3]">{t('landing:access_music_hint')}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-[#86BCFF] transition-transform group-hover:translate-x-0.5" aria-hidden="true"/>
+            </a>
             <div className="mt-7 border-l-2 border-[#619AF4] pl-4">
               <p className="text-sm font-semibold text-white">{t('musicscale:subscription_scope_badge')}</p>
               <p className="mt-1 text-xs leading-relaxed text-[#AAB5C5]">{t('musicscale:subscription_scope_desc')}</p>

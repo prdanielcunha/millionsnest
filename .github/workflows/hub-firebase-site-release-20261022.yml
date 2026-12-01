@@ -1,3 +1,4 @@
+# Returning customer access: automatically verify candidate and published Hub entry.
 # Finalize faithful MusicScale auxiliary screens with exact release QA.
 # MusicScale authentic public previews: exact revision Hosting release.
 # Public portfolio focus: MusicScale, NestFinance, NestJourney.
@@ -73,6 +74,17 @@ jobs:
           test -f dist/index.html
           rm -f dist/server.cjs
 
+      - name: Validate customer access in real browsers before publication
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mn-access-browser"
+          npm install --prefix "$RUNNER_TEMP/mn-access-browser" --no-save --no-audit --no-fund playwright@1.51.1
+          cp scripts/smoke_candidate_app_access.mjs "$RUNNER_TEMP/mn-access-browser/"
+          "$RUNNER_TEMP/mn-access-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/mn-preview.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          SMOKE_ARTIFACT_DIR="$GITHUB_WORKSPACE/candidate-access-evidence" node "$RUNNER_TEMP/mn-access-browser/smoke_candidate_app_access.mjs"
+
       - name: Authenticate to production Firebase via workload identity
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
@@ -142,6 +154,22 @@ jobs:
 # Publish official Connect public support entry after its verified release, 2026-10-23.
 
 # Publish canonical people contacts and reversible account links, 2026-11-03.
+
+      - name: Verify published customer app entry in real browsers
+        env:
+          CANDIDATE_URL: https://www.millionsnest.com
+          LIVE_ACCESS_SMOKE: "1"
+          SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/live-access-evidence
+        run: node "$RUNNER_TEMP/mn-access-browser/smoke_candidate_app_access.mjs"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: customer-app-access-release-evidence
+          path: |
+            candidate-access-evidence/
+            live-access-evidence/
+          retention-days: 7
 
       - name: Verify actual public product previews in real browsers
         run: |
