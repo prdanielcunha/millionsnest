@@ -1,5 +1,6 @@
 import * as crypto from 'node:crypto';
 import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 import {resolveNestLocalAiEntitlement, type NestLocalAiEntitlement} from './NestLocalAiEntitlement.js';
 import type { Request, Response } from 'express';
 import { isGlobalPrivilegedRole } from '../../lib/permissionService.js';
@@ -21,6 +22,7 @@ const KNOWN_APPS = new Set([
   'nestaffiliate',
   'nestlume',
   'nestai',
+  'lumevia',
 ]);
 
 type PrivateJwk = JsonWebKey & { d?: string };
@@ -142,13 +144,26 @@ async function genericAppAccess(params: {
     || enabledApps.includes(appId);
 }
 
+// Lumévia uses personal identities and its own database; no organization or global admin grant.
+export function lumeviaAppCheckAllowed(appId: string, demo = false, env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NESTAI_LUMEVIA_ENABLED === 'true' && (!demo || env.NESTAI_LUMEVIA_DEMO_ENABLED === 'true') && !!env.NESTAI_LUMEVIA_APP_CHECK_ID && appId === env.NESTAI_LUMEVIA_APP_CHECK_ID;
+}
+export async function authorizeLumeviaStudio(decoded: Pick<admin.auth.DecodedIdToken,'uid'|'email'|'email_verified'|'firebase'>, db: admin.firestore.Firestore): Promise<boolean> {
+  if (!decoded.uid || decoded.uid.includes('/') || decoded.firebase?.sign_in_provider !== 'google.com' || decoded.email_verified !== true || !decoded.email) return false;
+  const owner = await db.collection('admins').doc(decoded.uid).get();
+  if (owner.data()?.active === true) return true;
+  const email=decoded.email.trim().toLowerCase();
+  if (!email || email.includes('/') || email.length>254) return false;
+  return (await db.collection('teamAccess').doc(email).get()).data()?.active === true;
+}
+
 export async function authorizeNestAiApp(params: {
   db: admin.firestore.Firestore;
   uid: string;
   organizationId: string;
   appId: string;
 }): Promise<boolean> {
-  if (!KNOWN_APPS.has(params.appId)) return false;
+  if (!KNOWN_APPS.has(params.appId) || params.appId === 'lumevia') return false; // Dedicated authorization branch only.
   if (params.appId === 'millionsnest' && params.organizationId !== 'global') return false;
   // Hub AI summaries are ecosystem-level capabilities, not organization-admin features.
   // Both NestAI console and MillionsNest Hub require a global privileged identity.
@@ -324,6 +339,17 @@ export async function handleNestAiTokenRequest(req: Request, res: Response, db: 
     return res.status(400).json({ error: 'INVALID_REQUEST' });
   }
 
+  if (appId === 'lumevia') {
+    if (organizationId !== 'studio:lumevia' || !lumeviaAppCheckAllowed(appCheckAppId)) return res.status(403).json({error:'NESTAI_LUMEVIA_DENIED'});
+    try {
+      const allowed = await authorizeLumeviaStudio(decoded, getFirestore(admin.app(), 'lumevia'));
+      if (!allowed) return res.status(403).json({error:'NESTAI_ACCESS_DENIED'});
+      const issued=issueNestAiToken({uid:decoded.uid,organizationId,appId,appCheckAppId,capabilities:['lumevia:studio'],locale,tokenType:'user'});
+      res.setHeader('Cache-Control','no-store');
+      return res.status(200).json({token:issued.token,tokenType:'Bearer',expiresIn:issued.expiresIn});
+    } catch { return res.status(503).json({error:'NESTAI_LUMEVIA_UNAVAILABLE'}); }
+  }
+
   if (!await authorizeNestAiApp({ db, uid: decoded.uid, organizationId, appId })) {
     return res.status(403).json({ error: 'NESTAI_ACCESS_DENIED' });
   }
@@ -368,7 +394,7 @@ export async function handleNestAiGuestTokenRequest(req: Request, res: Response)
   const locale = normalizeLocale(req.body?.locale);
   const sessionId = String(req.body?.sessionId || '').trim();
 
-  if (!PUBLIC_GUEST_APPS.has(appId)) return res.status(403).json({ error: 'NESTAI_GUEST_APP_DENIED' });
+  if (!PUBLIC_GUEST_APPS.has(appId) && appId !== 'lumevia') return res.status(403).json({ error: 'NESTAI_GUEST_APP_DENIED' });
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(sessionId)) return res.status(400).json({ error: 'NESTAI_GUEST_SESSION_INVALID' });
 
   let appCheckAppId = '';
@@ -379,6 +405,7 @@ export async function handleNestAiGuestTokenRequest(req: Request, res: Response)
     return res.status(401).json({ error: code === 'APP_CHECK_REQUIRED' ? code : 'APP_CHECK_INVALID' });
   }
 
+  if (appId === 'lumevia' && !lumeviaAppCheckAllowed(appCheckAppId, true)) return res.status(403).json({error:'NESTAI_LUMEVIA_DEMO_DENIED'});
   const pseudonym = crypto.createHash('sha256')
     .update(appId + ':' + appCheckAppId + ':' + sessionId)
     .digest('hex')
@@ -390,7 +417,7 @@ export async function handleNestAiGuestTokenRequest(req: Request, res: Response)
       organizationId: 'public:' + appId,
       appId,
       appCheckAppId,
-      capabilities: ['ai:run', 'ai:stream'],
+      capabilities: appId === 'lumevia' ? ['lumevia:demo'] : ['ai:run', 'ai:stream'],
       tokenType: 'guest',
       locale,
     });
