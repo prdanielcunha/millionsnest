@@ -26,6 +26,7 @@ on:
       - "firestore.rules"
       - "server.ts"
       - "scripts/test_nestai_token_service.ts"
+      - "scripts/test_lumevia_nestai_auth.ts"
       - "scripts/test_nestlocal_ai_commercial_claims.ts"
       - "scripts/test_cloudrun_deploy_env_preservation.ts"
       - ".github/workflows/cloudrun-private-deploy.yml"
@@ -59,6 +60,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npx tsx scripts/test_nestai_token_service.ts
+      - run: npx tsx scripts/test_lumevia_nestai_auth.ts
       - run: npx tsx scripts/test_nestlocal_ai_commercial_claims.ts
       - run: npx tsx scripts/test_hub_no_card_trial.ts
       - run: npx tsx scripts/test_cloudrun_deploy_env_preservation.ts
