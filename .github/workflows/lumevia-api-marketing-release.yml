@@ -1,0 +1,142 @@
+name: Lumévia API marketing release — scoped infrastructure operation
+on:
+  push:
+    branches: [production]
+    paths: ['.github/workflows/lumevia-api-marketing-release.yml']
+permissions:
+  contents: read
+concurrency:
+  group: lumevia-api-marketing-release
+  cancel-in-progress: false
+env:
+  PROJECT: millionsnest
+  REGION: us-central1
+  SERVICE: lumevia-api
+  RUNTIME: lumevia-runtime@millionsnest.iam.gserviceaccount.com
+  RELEASE: 6c75983dc0fbc46e49b06697d6dd5029ba83a0fb
+  IMAGE: us-central1-docker.pkg.dev/millionsnest/millionsnest-web/lumevia-api:6c75983dc0fbc46e49b06697d6dd5029ba83a0fb
+jobs:
+  release:
+    if: github.repository == 'prdanielcunha/millionsnest' && github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out only reviewed Lumévia release
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: prdanielcunha/lumeviastudio
+          ref: 6c75983dc0fbc46e49b06697d6dd5029ba83a0fb
+          persist-credentials: false
+      - name: Validate release and build isolated image before cloud access
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE"
+          node scripts/release-guard.mjs
+          npm test
+          docker build -t "$IMAGE" backend
+      - name: Authenticate existing central infrastructure authority
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: millionsnest
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/mn-prod-github/providers/github
+          service_account: mn-infra-admin@millionsnest.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: millionsnest
+      - name: Read-only target and privacy preflight (fail closed)
+        run: |
+          set -euo pipefail
+          test "$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')" = 555464791734
+          test "$(gcloud firestore databases describe --project="$PROJECT" --database=lumevia --format='value(name)')" = "projects/$PROJECT/databases/lumevia"
+          gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json > /tmp/lumevia-before.json
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const x=JSON.parse(fs.readFileSync('/tmp/lumevia-before.json','utf8')),t=x.spec?.template,s=t?.spec,c=s?.containers;
+          assert.equal(x.metadata.name,process.env.SERVICE);
+          assert.equal(s?.serviceAccountName,process.env.RUNTIME);
+          assert.equal(c?.length,1);
+          const get=n=>c[0].env?.filter(e=>e.name===n);
+          for(const [n,v] of [['FIREBASE_PROJECT_ID','millionsnest'],['LUMEVIA_DATABASE_ID','lumevia']]){assert.equal(get(n)?.length,1);assert.equal(get(n)[0].value,v)}
+          assert.equal(get('LUMEVIA_ENABLE_MEDIA')?.length,1);assert.ok(['true','false'].includes(get('LUMEVIA_ENABLE_MEDIA')[0].value));
+          assert.equal(t.metadata?.annotations?.['autoscaling.knative.dev/maxScale'],'2');
+          assert.ok(!t.metadata?.annotations?.['autoscaling.knative.dev/minScale']||t.metadata.annotations['autoscaling.knative.dev/minScale']==='0');
+          const live=x.status?.traffic?.filter(t=>Number(t.percent)>0);
+          assert.equal(live?.length,1);assert.equal(Number(live[0].percent),100);assert.ok(/^lumevia-api-[a-z0-9-]+$/.test(live[0].revisionName));
+          fs.appendFileSync(process.env.GITHUB_ENV,'PREVIOUS_REVISION='+live[0].revisionName+'\nMEDIA='+get('LUMEVIA_ENABLE_MEDIA')[0].value+'\n');
+          console.log('LUMEVIA_EXISTING_RUNTIME_SCOPE_VERIFIED');
+          JS
+          # Existing log retention and destinations only. Never change shared logging.
+          gcloud logging buckets describe _Default --project="$PROJECT" --location=global --format=json > /tmp/lumevia-log-bucket.json
+          jq -e '.retentionDays > 0 and .retentionDays <= 30 and .lifecycleState=="ACTIVE"' /tmp/lumevia-log-bucket.json >/dev/null
+          gcloud logging sinks list --project="$PROJECT" --format=json > /tmp/lumevia-sinks.json
+          jq -e 'all(.[]; .disabled==true or (.name=="_Default" or .name=="_Required"))' /tmp/lumevia-sinks.json >/dev/null
+          echo LUMEVIA_LOG_RETENTION_AND_DESTINATIONS_PREFLIGHT_OK
+          # Explicitly confirm existing deploy privileges; never grant or change IAM.
+          TOKEN="$(gcloud auth print-access-token)"
+          for item in run artifact runtime; do
+            case "$item" in
+              run) endpoint="https://run.googleapis.com/v2/projects/$PROJECT/locations/$REGION/services/$SERVICE:testIamPermissions"; perms='["run.services.get","run.services.update","run.revisions.get"]';;
+              artifact) endpoint="https://artifactregistry.googleapis.com/v1/projects/$PROJECT/locations/$REGION/repositories/millionsnest-web:testIamPermissions"; perms='["artifactregistry.repositories.uploadArtifacts"]';;
+              runtime) endpoint="https://iam.googleapis.com/v1/projects/-/serviceAccounts/$RUNTIME:testIamPermissions"; perms='["iam.serviceAccounts.actAs"]';;
+            esac
+            curl --fail --silent --show-error -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "{\"permissions\":$perms}" "$endpoint" | jq -e --argjson expected "$perms" '(.permissions//[]) as $actual | all($expected[]; . as $p | $actual | index($p)!=null)' >/dev/null
+          done
+          unset TOKEN
+          echo LUMEVIA_EXISTING_AUTHORITY_VERIFIED
+      - name: Publish candidate revision without production traffic
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMAGE"
+          SUFFIX="m${GITHUB_RUN_ID}"
+          gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" --image="$IMAGE" --revision-suffix="$SUFFIX" --no-traffic --tag="$SUFFIX" --update-env-vars="LUMEVIA_MARKETING_ENABLED=true,LUMEVIA_RELEASE=$RELEASE" --quiet
+          REVISION="$SERVICE-$SUFFIX"
+          gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json > /tmp/lumevia-candidate.json
+          URL="$(jq -er --arg rev "$REVISION" --arg tag "$SUFFIX" '.status.traffic[]|select(.revisionName==$rev and .tag==$tag)|.url' /tmp/lumevia-candidate.json)"
+          [[ "$URL" == https://*run.app ]]
+          echo "CANDIDATE_REVISION=$REVISION" >> "$GITHUB_ENV"
+          echo "CANDIDATE_URL=$URL" >> "$GITHUB_ENV"
+          gcloud run revisions describe "$REVISION" --project="$PROJECT" --region="$REGION" --format=json > /tmp/lumevia-revision.json
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const before=JSON.parse(fs.readFileSync('/tmp/lumevia-before.json','utf8')).spec.template;
+          const after=JSON.parse(fs.readFileSync('/tmp/lumevia-revision.json','utf8'));
+          const spec=after.spec,old=before.spec;
+          assert.equal(spec.serviceAccountName,old.serviceAccountName);
+          const omit=e=>(e||[]).filter(v=>!['LUMEVIA_MARKETING_ENABLED','LUMEVIA_RELEASE'].includes(v.name)).sort((a,b)=>a.name.localeCompare(b.name));
+          assert.deepEqual(omit(spec.containers[0].env),omit(old.containers[0].env));
+          for(const k of ['containerConcurrency','timeoutSeconds'])assert.equal(spec[k],old[k]);
+          assert.deepEqual(spec.containers[0].resources,old.containers[0].resources);
+          assert.equal(after.metadata.annotations['autoscaling.knative.dev/maxScale'],before.metadata.annotations['autoscaling.knative.dev/maxScale']);
+          assert.ok(after.status.conditions.some(c=>c.type==='Ready'&&c.status==='True'));
+          console.log('LUMEVIA_CANDIDATE_CONFIG_PRESERVED');
+          JS
+      - name: Verify candidate before promotion; no artificial commercial events
+        run: |
+          set -euo pipefail
+          curl --retry 3 --fail --silent --show-error --max-time 20 "$CANDIDATE_URL/api/healthz" | jq -e --arg sha "$RELEASE" --arg media "$MEDIA" '.ok==true and .service=="lumevia-api" and .release==$sha and .marketingEnabled==true and .mediaEnabled==($media=="true")'
+          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$CANDIDATE_URL/api/studio/projects")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H 'Origin: https://invalid.example' -H 'Content-Type: application/json' -d '{"version":1,"event":"visit"}' "$CANDIDATE_URL/api/marketing/events")" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H 'Origin: https://lumevia.millionsnest.com' -H 'Content-Type: application/json' -d '{"version":1,"event":"invalid_smoke"}' "$CANDIDATE_URL/api/marketing/events")" = 400
+      - name: Promote exact revision and verify official domain; restore previous on failure
+        run: |
+          set -euo pipefail
+          changed=false
+          rollback(){ if [[ "$changed" == true ]]; then gcloud run services update-traffic "$SERVICE" --project="$PROJECT" --region="$REGION" --to-revisions="$PREVIOUS_REVISION=100" --quiet; fi; }
+          trap rollback ERR
+          changed=true
+          gcloud run services update-traffic "$SERVICE" --project="$PROJECT" --region="$REGION" --to-revisions="$CANDIDATE_REVISION=100" --quiet
+          BASE=https://lumevia.millionsnest.com
+          ok=false
+          for attempt in {1..10}; do
+            if curl --fail --silent --show-error --max-time 12 "$BASE/api/healthz?release=$RELEASE" | jq -e --arg sha "$RELEASE" --arg media "$MEDIA" '.ok==true and .service=="lumevia-api" and .release==$sha and .marketingEnabled==true and .mediaEnabled==($media=="true")'; then ok=true; break; fi
+            sleep 3
+          done
+          test "$ok" = true
+          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$BASE/api/studio/projects")" = 401
+          changed=false
+          trap - ERR
+          echo LUMEVIA_MARKETING_API_RELEASE_VERIFIED
