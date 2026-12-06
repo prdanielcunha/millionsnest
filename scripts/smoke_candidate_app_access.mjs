@@ -51,7 +51,7 @@ for (const profile of selectedProfiles) {
     await page.locator('a[href="#ecossistema"]').first().waitFor();
     await page.locator('#ecossistema').getByRole('link',{name:copy.enter,exact:true}).waitFor();
     const studio=page.getByTestId('public-lumevia-showcase');
-    if(process.env.LIVE_ACCESS_SMOKE !== '1' || await studio.count()) {
+    {
       await studio.waitFor();
       const visit=studio.getByTestId('lumevia-visit'), quote=studio.getByTestId('lumevia-quote');
       await checkAction(visit);await checkAction(quote);
@@ -71,8 +71,17 @@ for (const profile of selectedProfiles) {
     await go('/');await apps.click();
     await page.waitForURL(url=>url.pathname==='/login'&&!url.searchParams.has('next'));
     await go('/musicscale');
-    const landingEnter=page.getByRole('link',{name:copy.enter,exact:false}).first();
-    await checkAction(landingEnter);await checkWidth();await shot('music');
+    // Locate the actual secure launch anchor, not a browser-dependent computed
+    // accessible name containing its secondary explanatory text.
+    const landingEnter=page.locator('section[aria-labelledby="music-hero-title"] a[href="/apps/musicscale/launch"]');
+    try {
+      await landingEnter.waitFor({state:'visible',timeout:45000});
+      assert.ok((await landingEnter.innerText()).includes(copy.enter),profile.name+' translated secure entry label');
+      await checkAction(landingEnter);await checkWidth();await shot('music');
+    } catch(error) {
+      console.error(profile.name+' landing diagnosis',JSON.stringify({url:page.url(),title:await page.title(),body:(await page.locator('body').innerText().catch(()=>'' )).slice(0,1200)}));
+      throw error;
+    }
     await landingEnter.click();await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')==='/apps/musicscale/launch');
     console.log('PASS '+profile.name+': public home, catalog, direct launch, ordinary login, landing, no purchase intent, no clipped action or horizontal overflow');
   }finally{await browser.close()}
