@@ -31,7 +31,7 @@ for (const profile of profiles) {
     const checkWidth=async()=>{const size=await page.evaluate(()=>({actual:document.documentElement.scrollWidth,screen:window.innerWidth}));assert.ok(size.actual<=size.screen+2,'horizontal overflow: '+JSON.stringify(size))};
     const shot=async name=>page.screenshot({path:output+'/'+profile.name+'-'+name+'.png',fullPage:true,animations:'disabled'});
     await go('/');
-    await visible(page.getByRole('heading',{name:/Tecnologia que simplifica a gestão/}));
+    await visible(page.getByRole('heading',{name:/Tecnologia (que simplifica a gestão|para transformar ideias)/}));
     await visible(page.getByRole('link',{name:/NestTuner/}));
     if(verifyAuthentic) await visible(page.getByTestId('public-ms-dashboard').first());
     await checkWidth(); await shot('home');

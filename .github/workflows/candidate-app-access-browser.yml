@@ -27,11 +27,13 @@ jobs:
       - name: Install isolated real browsers
         run: |
           mkdir -p "$RUNNER_TEMP/mn-access-browser"
-          npm install --prefix "$RUNNER_TEMP/mn-access-browser" --no-save --no-audit --no-fund playwright@1.51.1
+          npm install --prefix "$RUNNER_TEMP/mn-access-browser" --no-save --no-audit --no-fund playwright@1.56.1
           cp scripts/smoke_candidate_app_access.mjs "$RUNNER_TEMP/mn-access-browser/"
           "$RUNNER_TEMP/mn-access-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
       - name: Browser matrix, login routing and screenshots
         env:
+          # Use software rendering on the headless Linux runner; retain real WebKit and all assertions.
+          LIBGL_ALWAYS_SOFTWARE: '1'
           SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/browser-access-artifacts
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/mn-preview.log" 2>&1 &

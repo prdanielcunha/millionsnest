@@ -65,7 +65,7 @@ assert.equal(salesChat.includes('animate-ping'), false, 'sales contact must not 
 assert.equal(salesChat.includes("t('chat_online')"), false, 'sales contact must not claim real-time online presence');
 assert.match(navbar, /#principios/, 'public nav must lead to the MillionsNest thesis instead of generic feature navigation');
 assert.match(navbar, /nav_try_musicscale/, 'navbar CTA must name the live product');
-assert.match(index, /Software para quem não pode operar no improviso/, 'SEO title must communicate the authority positioning');
+assert.match(index, /Tecnologia, software e experiências digitais/, 'SEO title must communicate the authority positioning');
 
 for (const synthetic of ['+250', 'Mais vendido', 'Mais Popular', 'consultor online']) {
   assert.equal(locales.join('\n').toLowerCase().includes(synthetic.toLowerCase()), false, `synthetic authority marker must not exist: ${synthetic}`);

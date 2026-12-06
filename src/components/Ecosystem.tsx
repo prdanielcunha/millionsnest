@@ -1,3 +1,4 @@
+import { LumeviaShowcase } from "./LumeviaShowcase.js";
 import { motion } from "framer-motion";
 import { AuthenticDashboard } from "./MusicScaleAuthenticPreview.js";
 import { ArrowUpRight, BarChart3, Network, Route, Sparkles, LogIn } from "lucide-react";
@@ -130,6 +131,8 @@ export function Ecosystem() {
             </div>
           </motion.article>
         )}
+
+        <LumeviaShowcase />
 
         {activeProducts.filter(app => app.id !== activeProduct?.id).map(app => (
           <a key={app.id} href={app.landingRoute || app.url} className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-[#101827] p-5 hover:border-[#6EAFFF]/50">

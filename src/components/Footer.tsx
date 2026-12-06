@@ -71,6 +71,7 @@ export function Footer() {
             <h4 className="font-semibold text-sm text-[#F5F7FA] mb-6 tracking-wide">{t('footer_solutions')}</h4>
             <ul className="space-y-4">
               <li><Link to="/login" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#C9BCFF] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9BCFF]">{t('landing:access_my_apps')}</Link></li>
+              <li><a href="https://lumevia.millionsnest.com/?utm_source=millionsnest&amp;utm_medium=referral&amp;utm_content=footer" className="text-sm font-normal text-[#E4CA9E] hover:text-white transition-colors">Lumévia Studio</a></li>
               {apps.map(app => (
                 <li key={`footer-${app.id}`} className="min-w-0">
                   {app.status === 'active' && app.landingRoute ? (
