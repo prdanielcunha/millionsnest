@@ -16,8 +16,13 @@ const profiles = [
 ];
 const selectedProfiles = process.env.LIVE_ACCESS_SMOKE === '1' ? profiles.filter(p=>['chromium-1440','chromium-390','webkit-390-pt'].includes(p.name)) : profiles;
 for (const profile of selectedProfiles) {
-  const browser=await profile.engine.launch({headless:true});
-  try {
+  let browser;
+  let page;
+  // Independent browser processes for independent entry journeys. In particular,
+  // WebKit on Linux must not retain the long home page's raster/back-forward cache.
+  const freshPage=async()=>{
+    if(browser)await browser.close();
+    browser=await profile.engine.launch({headless:true});
     const ctx=await browser.newContext({locale:profile.locale,viewport:{width:profile.width,height:profile.mobile?844:1000},deviceScaleFactor:1,isMobile:profile.mobile,hasTouch:profile.mobile,reducedMotion:'reduce'});
     await ctx.addInitScript(locale=>localStorage.setItem('mn_locale',locale),profile.locale);
     // Read-only candidate; do not send analytics or requests to production.
@@ -25,7 +30,13 @@ for (const profile of selectedProfiles) {
       const req=route.request(), url=new URL(req.url());
       return url.origin===new URL(base).origin && !url.pathname.startsWith('/api/') && ['GET','HEAD'].includes(req.method()) ? route.continue() : route.abort();
     });
-    const page=await ctx.newPage();page.setDefaultTimeout(20000);
+    page=await ctx.newPage();
+    page.setDefaultTimeout(30000);
+    page.on('crash',()=>console.error(profile.name+' browser page crashed at '+page.url()));
+    page.on('pageerror',err=>console.error(profile.name+' page error: '+err.message));
+  };
+  try {
+    await freshPage();
     const copy=locales[profile.locale];
     const go=async path=>{const response=await page.goto(base+path,{waitUntil:'domcontentloaded'});assert.ok(response?.ok(),profile.name+' '+path)};
     const checkWidth=async()=>{const width=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,viewport:innerWidth}));assert.ok(width.doc<=width.viewport+2,profile.name+' overflow '+JSON.stringify(width))};
@@ -68,8 +79,10 @@ for (const profile of selectedProfiles) {
     await page.locator('input[type=email]').waitFor();
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('purchase_intent')),null);
     await checkWidth();await shot('login');
-    await go('/');await apps.click();
+    await freshPage();
+    await go('/');await page.locator('#acessar-apps').getByRole('link',{name:copy.apps,exact:true}).click();
     await page.waitForURL(url=>url.pathname==='/login'&&!url.searchParams.has('next'));
+    await freshPage();
     await go('/musicscale');
     // Locate the actual secure launch anchor, not a browser-dependent computed
     // accessible name containing its secondary explanatory text.
@@ -79,10 +92,10 @@ for (const profile of selectedProfiles) {
       assert.ok((await landingEnter.innerText()).includes(copy.enter),profile.name+' translated secure entry label');
       await checkAction(landingEnter);await checkWidth();await shot('music');
     } catch(error) {
-      console.error(profile.name+' landing diagnosis',JSON.stringify({url:page.url(),title:await page.title(),body:(await page.locator('body').innerText().catch(()=>'' )).slice(0,1200)}));
+      console.error(profile.name+' landing diagnosis',JSON.stringify({url:page.url(),title:await page.title().catch(()=>'(unavailable)'),body:(await page.locator('body').innerText({timeout:3000}).catch(()=>'' )).slice(0,1200)}));
       throw error;
     }
     await landingEnter.click();await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')==='/apps/musicscale/launch');
     console.log('PASS '+profile.name+': public home, catalog, direct launch, ordinary login, landing, no purchase intent, no clipped action or horizontal overflow');
-  }finally{await browser.close()}
+  }finally{if(browser)await browser.close()}
 }
