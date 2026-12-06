@@ -36,7 +36,12 @@ for (const profile of selectedProfiles) {
       assert.ok(box.x>=-2&&box.x+box.width<=profile.width+2,profile.name+' clipped action '+JSON.stringify(box));
       await locator.click({trial:true});
     };
-    const shot=async name=>{await page.screenshot({path:output+'/'+profile.name+'-'+name+'.png',fullPage:true,animations:'disabled'});};
+    // WebKit can stall on full-page rasterization of long lazy-loaded pages.
+    // Keep the same functional assertions; capture viewport evidence on WebKit,
+    // full-page evidence on Chromium, and a separate studio viewport on WebKit.
+    const shot=async name=>{
+      await page.screenshot({path:output+'/'+profile.name+'-'+name+'.png',fullPage:profile.engine!==webkit,animations:'disabled',timeout:45000});
+    };
     await go('/');
     const access=page.locator('#acessar-apps');
     await access.getByRole('heading',{name:copy.title,exact:true}).waitFor();
@@ -55,8 +60,9 @@ for (const profile of selectedProfiles) {
       await studio.locator('img').last().scrollIntoViewIfNeeded();
       await studio.locator('img').last().evaluate(img=>img.decode());
       assert.ok(await studio.locator('img').last().evaluate(img=>img.naturalWidth>0));
+      if(profile.engine===webkit){await studio.getByTestId('lumevia-visit').scrollIntoViewIfNeeded();await shot('lumevia');}
     }
-    await checkWidth();await shot('home');
+    await checkWidth();await page.evaluate(()=>window.scrollTo(0,0));await shot('home');
     await enter.click();
     await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')==='/apps/musicscale/launch');
     await page.locator('input[type=email]').waitFor();
