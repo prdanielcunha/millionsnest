@@ -45,6 +45,17 @@ for (const profile of selectedProfiles) {
     await checkAction(enter);await checkAction(apps);
     await page.locator('a[href="#ecossistema"]').first().waitFor();
     await page.locator('#ecossistema').getByRole('link',{name:copy.enter,exact:true}).waitFor();
+    const studio=page.getByTestId('public-lumevia-showcase');
+    if(process.env.LIVE_ACCESS_SMOKE !== '1' || await studio.count()) {
+      await studio.waitFor();
+      const visit=studio.getByTestId('lumevia-visit'), quote=studio.getByTestId('lumevia-quote');
+      await checkAction(visit);await checkAction(quote);
+      assert.equal(new URL(await visit.getAttribute('href')).origin,'https://lumevia.millionsnest.com');
+      assert.equal(new URL(await quote.getAttribute('href')).hash,'#orcamento');
+      await studio.locator('img').last().scrollIntoViewIfNeeded();
+      await studio.locator('img').last().evaluate(img=>img.decode());
+      assert.ok(await studio.locator('img').last().evaluate(img=>img.naturalWidth>0));
+    }
     await checkWidth();await shot('home');
     await enter.click();
     await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')==='/apps/musicscale/launch');
