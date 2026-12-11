@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {INITIAL_CATALOG,parseCatalog,publicCatalog,nextCatalog} from '../src/lib/commercialCatalog.js';
+const c=parseCatalog(INITIAL_CATALOG);
+assert.deepEqual(c.products.map(p=>p.priceInCents),[2990,4490,5990,9990,14990,18990]);
+const input={expectedRevision:c.revision,products:c.products.map(p=>({...p})),extras:c.extras.map(p=>({...p})),policy:c.policy};
+input.products[0].priceInCents=2490;input.products[1].active=false;
+const n=nextCatalog(c,input,new Date('2026-12-11T00:00:00Z'));
+assert.equal(n.revision,2);assert.equal(n.products[0].previousPriceInCents,2990);assert.equal(publicCatalog(n).products.length,5);assert.equal(n.products.length,6);
+assert.throws(()=>nextCatalog(n,input),/Recarregue/);assert.throws(()=>nextCatalog(c,{...input,products:input.products.slice(1)}),/Desative/);assert.throws(()=>nextCatalog(c,{...input,products:[...input.products,input.products[0]]}),/duplicados/);
+assert.throws(()=>nextCatalog(c,{...input,products:input.products.map((p,i)=>i===0?{...p,priceInCents:1.5}:p)}),/numérico/);
+assert.equal(c.products[0].priceInCents,2990);
+console.log('Commercial catalog contract, publication, CAS and archive: PASS');

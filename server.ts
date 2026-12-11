@@ -1,3 +1,4 @@
+import {registerCommercialCatalogRoutes} from './src/server/services/CommercialCatalogRoutes.js';
 import {ECOSYSTEM_TRIAL_POLICY_VERSION} from './src/lib/ecosystemTrialPolicy.js';
 import express from 'express';
 import {registerNestAffiliatePinterestRoutes} from './src/server/services/NestAffiliatePinterestService.js';
@@ -2181,6 +2182,7 @@ async function startServer() {
       }
     }));
     app.use(cors());
+    registerCommercialCatalogRoutes(app,{getDb,verify:token=>admin.auth().verifyIdToken(token),canManage:isCanonicalGlobalRole});
 
   // Webhook Stripe tem que usar express.raw
   
