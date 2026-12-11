@@ -1,0 +1,21 @@
+name: Hub commercial catalog quality
+on:
+  push:
+    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','.github/workflows/commercial-catalog-quality.yml']
+  pull_request:
+    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','.github/workflows/commercial-catalog-quality.yml']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node --import tsx scripts/test_commercial_catalog_contract.ts
+      - run: npm run lint
+      - run: npm run build
