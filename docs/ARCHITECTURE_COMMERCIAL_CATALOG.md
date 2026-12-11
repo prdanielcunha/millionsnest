@@ -20,3 +20,6 @@ A autoridade comercial pertence ao Hub MillionsNest, com catálogos separados po
 3. Integrar Lumévia e Connect ao endpoint; validar inclusão, alteração, desativação, fallback e orçamento preservado.
 4. Publicação coordenada com canário e confirmação de versão de ponta a ponta; só então aposentar espelhos manuais.
 5. Migrar outros aplicativos individualmente, sem modificar preços ou assinaturas sem autorização.
+
+## Implementação candidata
+O bootstrap versionado passou para `src/lib/commercialCatalog.ts`. O Hub oferece leitura pública e edição restrita a roles globais canônicos, com validação, controle de concorrência por revisão, histórico em Firestore e desativação sem exclusão. Painel em Administração do Ecossistema → Central Comercial. A autoridade de planos Stripe permanece intacta. A ativação operacional e os consumidores externos ainda exigem testes e publicação coordenada. Não divulgar o arquivo de seed como catálogo vigente.
