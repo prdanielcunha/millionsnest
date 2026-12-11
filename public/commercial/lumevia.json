@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "appId": "lumevia",
+  "version": "2026-12-11.1",
+  "currency": "BRL",
+  "brand": "Lumévia Studio",
+  "products": [
+    {
+      "id": "digital",
+      "name": "Digital",
+      "description": "Arte personalizada e botões; sem filme ou revelação.",
+      "type": "service",
+      "billing": "quote",
+      "interval": "one_time",
+      "priceInCents": 2990,
+      "previousPriceInCents": 3990,
+      "active": true,
+      "featured": false
+    },
+    {
+      "id": "magic",
+      "name": "Magic",
+      "description": "Arte, efeito de revelação disponível, música e menu; sem filme.",
+      "type": "service",
+      "billing": "quote",
+      "interval": "one_time",
+      "priceInCents": 4490,
+      "previousPriceInCents": 7990,
+      "active": true,
+      "featured": false
+    },
+    {
+      "id": "cinema",
+      "name": "Cinema",
+      "description": "Modelo de catálogo adaptado, até 20 s, trilha, edição e MP4.",
+      "type": "service",
+      "billing": "quote",
+      "interval": "one_time",
+      "priceInCents": 5990,
+      "previousPriceInCents": 11990,
+      "previousScope": "até 30 s",
+      "active": true,
+      "featured": true
+    },
+    {
+      "id": "cinema-experience",
+      "name": "Cinema Experience",
+      "description": "Modelo de catálogo adaptado, até 30 s, transição, efeito existente, link e menu conforme escopo.",
+      "type": "service",
+      "billing": "quote",
+      "interval": "one_time",
+      "priceInCents": 9990,
+      "previousPriceInCents": 17990,
+      "previousScope": "até 40 s",
+      "active": true,
+      "featured": true
+    },
+    {
+      "id": "signature",
+      "name": "Signature",
+      "description": "Roteiro, personagens, cenários e falas do zero; MP4; orçamento conforme complexidade.",
+      "type": "service",
+      "billing": "quote",
+      "interval": "one_time",
+      "priceInCents": 14990,
+      "previousPriceInCents": 24990,
+      "active": true,
+      "featured": false
+    },
+    {
+      "id": "signature-experience",
+      "name": "Signature Experience",
+      "description": "Filme original, interação sob medida, link, menu e minivídeo; orçamento conforme complexidade.",
+      "type": "service",
+      "billing": "quote",
+      "interval": "one_time",
+      "priceInCents": 18990,
+      "previousPriceInCents": 34990,
+      "active": true,
+      "featured": false
+    }
+  ],
+  "extras": [
+    {
+      "id": "additional-scene",
+      "name": "Cena adicional",
+      "priceInCents": 2990,
+      "active": true
+    },
+    {
+      "id": "mascot",
+      "name": "Mascote personalizado",
+      "priceInCents": 3990,
+      "active": true
+    },
+    {
+      "id": "save-the-date",
+      "name": "Save the date animado",
+      "priceInCents": 1990,
+      "active": true
+    },
+    {
+      "id": "animated-reminder",
+      "name": "Lembrete animado",
+      "priceInCents": 1990,
+      "active": true
+    },
+    {
+      "id": "thank-you-video",
+      "name": "Vídeo de agradecimento",
+      "priceInCents": 2990,
+      "active": true
+    },
+    {
+      "id": "screen-opening",
+      "name": "Abertura para telão",
+      "priceInCents": 7990,
+      "maxPriceInCents": 24990,
+      "active": true
+    },
+    {
+      "id": "retrospective",
+      "name": "Retrospectiva",
+      "priceInCents": 8990,
+      "maxPriceInCents": 29990,
+      "active": true
+    },
+    {
+      "id": "visual-identity",
+      "name": "Identidade visual",
+      "priceInCents": 11990,
+      "maxPriceInCents": 29990,
+      "active": true
+    },
+    {
+      "id": "full-digital-experience",
+      "name": "Experiência digital completa",
+      "priceInCents": 24990,
+      "maxPriceInCents": 69990,
+      "active": true
+    },
+    {
+      "id": "additional-revision",
+      "name": "Ajuste adicional após aprovação",
+      "priceInCents": 1990,
+      "active": true
+    },
+    {
+      "id": "exclusive-effect",
+      "name": "Novo efeito exclusivo",
+      "priceInCents": 9990,
+      "active": true
+    },
+    {
+      "id": "digital-reminder",
+      "name": "Lembrete digital",
+      "priceInCents": 990,
+      "active": true
+    }
+  ],
+  "policy": {
+    "depositPercent": 50,
+    "approvalBalancePercent": 50,
+    "minorRevisionRounds": 1,
+    "ownErrorsFree": true,
+    "urgentSurchargePercent": 30,
+    "finalQuoteRequired": true
+  }
+}
