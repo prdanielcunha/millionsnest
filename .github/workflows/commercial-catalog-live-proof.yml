@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   public-contract:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Read the Hub catalog and verify authorization boundary
         shell: bash
@@ -26,7 +26,7 @@ jobs:
 
   consumers:
     needs: public-contract
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Wait for both approved consumer releases without sending messages
@@ -59,7 +59,7 @@ jobs:
             for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
               const page=await browser.newPage({viewport});
               await page.goto('https://lumevia.millionsnest.com/',{waitUntil:'domcontentloaded',timeout:45000});
-              await page.waitForFunction(()=>document.documentElement.dataset.catalogState==='ready',{timeout:30000});
+              await page.waitForFunction(()=>document.documentElement.dataset.catalogState==='ready',undefined,{timeout:30000});
               const data=await page.evaluate(()=>({version:document.documentElement.dataset.catalogVersion,products:[...document.querySelectorAll('.catalog-list [data-catalog-product]')].map(x=>({id:x.dataset.catalogProduct,price:x.querySelector('.catalog-value strong')?.textContent})),whatsapp:document.querySelector('#whatsapp-direct')?.getAttribute('href')}));
               assert.equal(data.version,hub.version);
               assert.deepEqual(data.products,hub.products.map(p=>({id:p.id,price:'R$ '+(p.priceInCents/100).toFixed(2).replace('.',',')})));
