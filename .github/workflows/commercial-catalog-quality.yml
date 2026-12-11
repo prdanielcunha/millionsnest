@@ -1,14 +1,14 @@
 name: Hub commercial catalog quality
 on:
   push:
-    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','.github/workflows/commercial-catalog-quality.yml']
+    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','scripts/test_commercial_catalog_routes.ts','.github/workflows/commercial-catalog-quality.yml']
   pull_request:
-    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','.github/workflows/commercial-catalog-quality.yml']
+    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','scripts/test_commercial_catalog_routes.ts','.github/workflows/commercial-catalog-quality.yml']
 permissions:
   contents: read
 jobs:
   contract:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,5 +17,6 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: node --import tsx scripts/test_commercial_catalog_contract.ts
+      - run: node --import tsx scripts/test_commercial_catalog_routes.ts
       - run: npm run lint
       - run: npm run build

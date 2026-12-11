@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import express from 'express';
+import type {Firestore} from 'firebase-admin/firestore';
+import {registerCommercialCatalogRoutes} from '../src/server/services/CommercialCatalogRoutes.js';
+import {isCanonicalGlobalRole} from '../src/lib/permissionService.js';
+
+// Isolated test doubles: no Firebase credentials, network writes or real customer data.
+const records=new Map<string,any>([['users/founder',{systemRole:'founder'}],['users/tenant',{systemRole:'owner'}],['users/legacy',{systemRole:'admin'}]]);
+const snapshot=(path:string)=>({exists:records.has(path),data:()=>structuredClone(records.get(path))});
+const doc=(path:string):any=>({path,get:async()=>snapshot(path),collection:(name:string)=>collection(path+'/'+name)});
+const collection=(path:string):any=>({doc:(id:string)=>doc(path+'/'+id),orderBy:()=>({limit:(n:number)=>({get:async()=>({docs:[...records.entries()].filter(([k])=>k.startsWith(path+'/')&&k.split('/').length===path.split('/').length+1).map(([k])=>snapshot(k)).sort((a,b)=>b.data().revision-a.data().revision).slice(0,n)})})})});
+const db={collection,runTransaction:async(fn:any)=>{const staged=new Map<string,any>();const result=await fn({get:async(r:any)=>snapshot(r.path),create:(r:any,v:any)=>{assert(!records.has(r.path)&&!staged.has(r.path));staged.set(r.path,structuredClone(v))},set:(r:any,v:any)=>staged.set(r.path,structuredClone(v))});for(const [k,v] of staged)records.set(k,v);return result}} as unknown as Firestore;
+const app=express();
+registerCommercialCatalogRoutes(app,{getDb:()=>db,verify:async(token)=>{if(!['founder','tenant','legacy','anonymous'].includes(token))throw Error('bad token');return {uid:token,firebase:{sign_in_provider:token==='anonymous'?'anonymous':'google.com'}}},canManage:isCanonicalGlobalRole});
+const server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));const address=server.address();assert(address&&typeof address!=='string');
+const root='http://127.0.0.1:'+address.port,admin='/api/admin/commercial/catalogs/lumevia',pub='/api/v1/public/commercial/catalogs/lumevia';
+const call=(path:string,token?:string,input?:any)=>fetch(root+path,{method:input===undefined?'GET':'PUT',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(input!==undefined?{'Content-Type':'application/json'}:{})},...(input!==undefined?{body:JSON.stringify(input)}:{})});
+try{
+ const response=await call(pub);assert.equal(response.status,200);const initial=await response.json();assert.equal(initial.products[2].priceInCents,5990);
+ assert.equal((await call(admin)).status,401);assert.equal((await call(admin,'bad')).status,401);assert.equal((await call(admin,'tenant')).status,403);assert.equal((await call(admin,'legacy')).status,403);assert.equal((await call(admin,'anonymous')).status,403);
+ assert.equal((await call('/api/v1/public/commercial/catalogs/unknown')).status,404);
+ const current=await (await call(admin,'founder')).json();
+ const input={expectedRevision:current.revision,products:current.products.map((p:any)=>({...p})),extras:current.extras,policy:current.policy};
+ input.products[2].priceInCents=6990;input.products[1].active=false;input.products.push({id:'test-new-service',name:'Serviço de teste',description:'Descrição isolada',priceInCents:12345,active:true,featured:false});
+ assert.equal((await call(admin,'tenant',input)).status,403);
+ const written=await call(admin,'founder',input);assert.equal(written.status,200);const next=await written.json();assert.equal(next.revision,current.revision+1);
+ const published=await (await call(pub)).json();assert.equal(published.products.find((p:any)=>p.id==='cinema').priceInCents,6990);assert(!published.products.some((p:any)=>p.id==='magic'));assert.equal(published.products.find((p:any)=>p.id==='test-new-service').priceInCents,12345);assert.equal(next.products.find((p:any)=>p.id==='magic').active,false);
+ assert.equal((await call(admin,'founder',input)).status,409);
+ const hist=await (await call(admin+'/history','founder')).json();assert.equal(hist.versions.length,2);assert.equal(hist.versions[0].actorUid,'founder');
+ assert.equal(records.get('commercialCatalogs/lumevia/versions/1').catalog.products[2].priceInCents,5990);
+ assert.equal((await call(admin,'founder',{...input,expectedRevision:next.revision,products:input.products.filter((p:any)=>p.id!=='magic')})).status,400);
+ console.log('COMMERCIAL_AUTHENTICATED_ROUTE_TEST_OK');
+}finally{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()))}
