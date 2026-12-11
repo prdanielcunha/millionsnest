@@ -23,3 +23,50 @@ jobs:
           STATUS="$(curl --silent --show-error --max-time 20 -o /tmp/unknown.json -w '%{http_code}' https://www.millionsnest.com/api/v1/public/commercial/catalogs/nonexistent)"
           test "$STATUS" = 404
           echo HUB_CATALOG_UNKNOWN_APP_DENIED
+
+  consumers:
+    needs: public-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wait for both approved consumer releases without sending messages
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=false
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 10 'https://www.millionsnest.com/api/v1/public/commercial/catalogs/lumevia' -o /tmp/hub.json && curl -fsS --max-time 10 'https://connect.millionsnest.com/api/health?catalogProof=1' -o /tmp/connect.json && curl -fsS --max-time 10 'https://lumevia.millionsnest.com/?catalogProof=1' -o /tmp/lumevia.html && grep -q 'vitrine-catalog.js' /tmp/lumevia.html && node -e "const h=require('/tmp/hub.json'),c=require('/tmp/connect.json');if(c.releaseSha!=='1e6b138f9f6a5ea0368356d26d7bf13dd2797d51'||c.lumeviaPricing?.state!=='verified'||c.lumeviaPricing?.source!=='hub'||c.lumeviaPricing?.version!==h.version)process.exit(1)"; then
+              ready=true
+              break
+            fi
+            sleep 10
+          done
+          test "$ready" = true
+          echo CONNECT_HUB_CATALOG_LIVE_PARITY_OK
+      - name: Verify actual public catalog on mobile and desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/catalog-proof"
+          npm install --prefix "$RUNNER_TEMP/catalog-proof" --no-save --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/catalog-proof/node_modules/.bin/playwright" install --with-deps chromium
+          cat > "$RUNNER_TEMP/catalog-proof/proof.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const hub=await (await fetch('https://www.millionsnest.com/api/v1/public/commercial/catalogs/lumevia',{cache:'no-store'})).json();
+          const browser=await chromium.launch({headless:true});
+          try {
+            for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+              const page=await browser.newPage({viewport});
+              await page.goto('https://lumevia.millionsnest.com/',{waitUntil:'domcontentloaded',timeout:45000});
+              await page.waitForFunction(()=>document.documentElement.dataset.catalogState==='ready',{timeout:30000});
+              const data=await page.evaluate(()=>({version:document.documentElement.dataset.catalogVersion,products:[...document.querySelectorAll('.catalog-list [data-catalog-product]')].map(x=>({id:x.dataset.catalogProduct,price:x.querySelector('.catalog-value strong')?.textContent})),whatsapp:document.querySelector('#whatsapp-direct')?.getAttribute('href')}));
+              assert.equal(data.version,hub.version);
+              assert.deepEqual(data.products,hub.products.map(p=>({id:p.id,price:'R$ '+(p.priceInCents/100).toFixed(2).replace('.',',')})));
+              assert.ok(data.whatsapp);
+              console.log('LUMEVIA_HUB_CATALOG_LIVE_PARITY_OK',viewport.width,data.version,data.products.length);
+              await page.close();
+            }
+          }finally{await browser.close()}
+          JS
+          node "$RUNNER_TEMP/catalog-proof/proof.mjs"
