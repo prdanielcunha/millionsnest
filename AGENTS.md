@@ -260,3 +260,7 @@ Antes de criar ou alterar login, SSO, PWA, deep link, troca de conta, seleção 
 Regra permanente para apps atuais e futuros: o Hub é a autoridade canônica de identidade organizacional, membership, entitlement e RBAC, mas não deve ser um pedágio de UX. Todo app standalone deve conseguir restaurar sessão ou oferecer login Google no próprio produto e depois revalidar acesso pela autoridade canônica. Handoff pelo Hub continua suportado. Login direto e handoff devem convergir no mesmo resultado de autorização.
 
 Nunca implemente login direto como bypass de tenant, entitlement, membership, capabilities ou autorização server-side/Rules.
+
+## Autoridade comercial do ecossistema (leitura obrigatória)
+
+Antes de alterar qualquer preço, serviço, plano, promoção, orçamento, checkout, vitrine ou atendimento comercial, leia [a norma comercial permanente](docs/ECOSYSTEM_COMMERCIAL_CATALOG_STANDARD.md). A MillionsNest é a autoridade central. Lumévia: editar e publicar na Central Comercial do [Hub](https://www.millionsnest.com/admin/ecosystem), não em JSON, HTML ou seed. MusicScale/NestLocal: catálogo SaaS `src/lib/pricingCatalog.ts` + Stripe efetivo; migração para o painel ainda pendente. Demais apps: confirmar contrato vigente antes de alterar. Preserve pedidos/assinaturas existentes, RBAC, multi-tenancy e release guards; não introduza tabelas paralelas. Verifique a versão publicada e a paridade dos canais após mudanças.
