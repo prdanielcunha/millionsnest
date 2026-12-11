@@ -1,0 +1,25 @@
+name: Commercial catalog live proof
+on:
+  push:
+    branches: [production]
+    paths: ['.github/workflows/commercial-catalog-live-proof.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the Hub catalog and verify authorization boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL=https://www.millionsnest.com/api/v1/public/commercial/catalogs/lumevia
+          curl --fail --silent --show-error --max-time 20 --retry 3 -H 'Cache-Control: no-cache' "$URL" -o /tmp/catalog.json
+          node -e "const x=require('/tmp/catalog.json');if(x.appId!=='lumevia'||x.schemaVersion!==1||x.currency!=='BRL'||!Number.isSafeInteger(x.revision)||!Array.isArray(x.products)||x.products.some(p=>!p.active||!Number.isSafeInteger(p.priceInCents)))process.exit(1);console.log('HUB_CATALOG_LIVE',x.version,JSON.stringify(x.products.map(p=>({id:p.id,price:p.priceInCents}))))"
+          STATUS="$(curl --silent --show-error --max-time 20 -o /tmp/admin.json -w '%{http_code}' https://www.millionsnest.com/api/admin/commercial/catalogs/lumevia)"
+          test "$STATUS" = 401
+          echo HUB_CATALOG_ADMIN_ANONYMOUS_DENIED
+          STATUS="$(curl --silent --show-error --max-time 20 -o /tmp/unknown.json -w '%{http_code}' https://www.millionsnest.com/api/v1/public/commercial/catalogs/nonexistent)"
+          test "$STATUS" = 404
+          echo HUB_CATALOG_UNKNOWN_APP_DENIED
