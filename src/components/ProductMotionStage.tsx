@@ -31,11 +31,11 @@ export function ProductMotionStage() {
       {nodes.map(n=>{
         const app=getPublicProductApps().find(a=>a.id===n.id);
         const asset=productIconAssets[n.id];
-        return <div key={n.id} className="absolute flex w-[42%] max-w-[176px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-[#121622] px-2 py-3 text-center shadow-[0_12px_30px_rgba(0,0,0,.25)] sm:py-4" style={{left:n.x+'%',top:n.y+'%'}}>
+        return <a key={n.id} href={'#produto-'+n.id} className="absolute flex w-[42%] max-w-[176px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-[#121622] px-2 py-3 text-center shadow-[0_12px_30px_rgba(0,0,0,.25)] transition-colors hover:border-[#A99BFF]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#A99BFF] motion-reduce:transition-none sm:py-4" style={{left:n.x+'%',top:n.y+'%'}}>
           {asset?<img src={asset} alt="" width={34} height={34} className="h-8 w-8 object-contain"/>:<MapPin className="h-8 w-8 text-[#A99BFF]" aria-hidden="true"/>}
           <span className="text-xs font-semibold text-white sm:text-sm">{n.name}</span>
           <span className="text-[10px] text-slate-400">{t(app?.badgeLabelKey || (app?.status==='active'?'ecosystem_status_live':'ecosystem_status_soon'))}</span>
-        </div>
+        </a>
       })}
     </div>
     <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-xs text-[#A5AEC4]">

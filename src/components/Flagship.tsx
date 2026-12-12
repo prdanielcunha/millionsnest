@@ -71,14 +71,7 @@ export function Flagship() {
               <div className="text-[10px] font-medium uppercase tracking-[0.15em] text-[#606A78]">MusicScale</div>
               <div className="text-[10px] font-medium text-[#7C8796]">{t('flagship_trial_note')}</div>
             </div>
-            <div className="relative min-h-[310px] overflow-hidden p-4 sm:min-h-[420px] md:min-h-[520px]">
-              <div className="absolute inset-x-0 top-4 flex justify-center">
-                <div className="w-[1024px] origin-top scale-[0.38] sm:scale-[0.52] md:scale-[0.68] lg:scale-[0.82] xl:scale-[0.9]">
-                  <EscalasMockup />
-                </div>
-              </div>
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#080B11] to-transparent" />
-            </div>
+            <div className="relative mx-auto max-w-3xl p-3 sm:p-5"><EscalasMockup /></div>
           </div>
         </div>
 
