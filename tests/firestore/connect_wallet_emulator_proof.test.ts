@@ -12,6 +12,8 @@ import { transitionReservation, type Reservation, type Command } from '../../src
 
 import { reserveLotUnits, settleLotUnits, retireUnavailable, assertLotConservation, type AccountedLot } from '../../src/server/services/connectWalletAccounting.ts';
 
+import { reserveCostBudget, settleCostBudget, type BudgetCounter, type BudgetScope, type BudgetHold } from '../../src/server/services/connectCostBudget.ts';
+
 const projectId = 'demo-connect-wallet-proof';
 if (process.env.GCLOUD_PROJECT !== projectId || process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') {
   throw new Error('Isolated local demo Firestore emulator required');
@@ -112,6 +114,71 @@ try {
     }
   }
   console.log('PASS client rules deny synthetic wallet, operations and events');
+
+  // Synthetic aggregate only. Real adapter still needs canonical authorization,
+  // separate scoped budget docs, bounded queries and authenticated cost evidence.
+  const budgetRoot=db.collection('connectWalletEmulatorProof').doc('budget-wallet');
+  const budgetScopes:BudgetScope[]=['platform','number','app','contract','user','resource'];
+  const budgetCounters:BudgetCounter[]=budgetScopes.map(scope=>({key:scope+'_demo',scope,periodId:'demo_period',currency:'BRL',unit:'micro-BRL',limit:scope==='user'?100:500,reserved:0,incurred:0}));
+  const budgetLot:AccountedLot={...lot,walletId:'budget-wallet',granted:amount(5),available:amount(5)};
+  await budgetRoot.set({lot:budgetLot,counters:budgetCounters});
+  const budgetOp=(id:string)=>budgetRoot.collection('operations').doc(id);
+  async function reserveBoth(id:string,ceiling:number){
+    return db.runTransaction(async tx=>{
+      const [state,previous]=await Promise.all([tx.get(budgetRoot),tx.get(budgetOp(id))]);
+      if(previous.exists){if(previous.data()?.ceiling!==ceiling)throw new Error('RESERVE_CONFLICT');return false;}
+      const current=state.data() as {lot:AccountedLot;counters:BudgetCounter[]};
+      const demand=amount(1);
+      const allocations=planWalletAllocation({walletId:budgetLot.walletId,appId:'nestbalance',nowMs:10,lots:[current.lot],demand});
+      const nextLot=reserveLotUnits([current.lot],budgetLot.walletId,'nestbalance',allocations,10)[0];
+      const budget=reserveCostBudget({channel:'whatsapp',counters:current.counters,requiredKeys:budgetCounters.map(c=>c.key),estimate:{known:true,ceiling},allowPositiveCost:true});
+      // Synthetic positive ceilings exercise arithmetic, not provider access.
+      const reservation:Reservation={operationId:id,walletId:budgetLot.walletId,appId:'nestbalance',correlationId:id,expiresAtMs:100,demand,allocations,phase:'RESERVED',revision:0,receipts:{}};
+      tx.update(budgetRoot,{lot:nextLot,counters:budget.counters});
+      tx.create(budgetOp(id),{reservation,ceiling,holds:budget.holds,budgetSettled:false});
+      return true;
+    });
+  }
+  await assert.rejects(reserveBoth('too_expensive',101),/BUDGET_LIMIT_EXCEEDED/);
+  assert.deepEqual((await budgetRoot.get()).data()?.lot.available,amount(5));
+  assert.equal((await budgetOp('too_expensive').get()).exists,false);
+  const sameBudget=await Promise.all([reserveBoth('budget_same',60),reserveBoth('budget_same',60)]);
+  assert.equal(sameBudget.filter(Boolean).length,1);
+  await assert.rejects(reserveBoth('budget_same',61),/RESERVE_CONFLICT/);
+  const budgetRace=await Promise.allSettled([reserveBoth('budget_race_a',40),reserveBoth('budget_race_b',40)]);
+  assert.equal(budgetRace.filter(r=>r.status==='fulfilled').length,1);
+  for(const r of budgetRace)if(r.status==='rejected')assert.match(String(r.reason),/BUDGET_LIMIT_EXCEEDED/);
+  const held=(await budgetRoot.get()).data()!;
+  assert.deepEqual(held.lot.available,amount(3));
+  assert.ok((held.counters as BudgetCounter[]).every(c=>c.reserved===100));
+  // Keep technical holds even if the delivered-message result is already known.
+  // Actual cost reconciliation has its own idempotent receipt.
+  async function reconcileBoth(id:string,known:boolean,incurred=0){
+    return db.runTransaction(async tx=>{
+      const [state,entry]=await Promise.all([tx.get(budgetRoot),tx.get(budgetOp(id))]);
+      const current=state.data() as {lot:AccountedLot;counters:BudgetCounter[]};
+      const stored=entry.data() as {reservation:Reservation;holds:BudgetHold[];budgetSettled:boolean;actualCost?:number};
+      if(stored.budgetSettled){if(!known||stored.actualCost!==incurred)throw new Error('COST_EVENT_CONFLICT');return false;}
+      const outcome=known?{known:true as const,incurred}:{known:false as const};
+      const budget=settleCostBudget({counters:current.counters,holds:stored.holds,outcome});
+      if(budget.pending)return false;
+      tx.update(budgetRoot,{counters:budget.counters});
+      tx.update(budgetOp(id),{budgetSettled:true,actualCost:incurred});
+      return true;
+    });
+  }
+  assert.equal(await reconcileBoth('budget_same',false),false);
+  assert.ok(((await budgetRoot.get()).data()?.counters as BudgetCounter[]).every(c=>c.reserved===100));
+  const settled=await Promise.all([reconcileBoth('budget_same',true,20),reconcileBoth('budget_same',true,20)]);
+  assert.equal(settled.filter(Boolean).length,1);
+  await assert.rejects(reconcileBoth('budget_same',true,21),/COST_EVENT_CONFLICT/);
+  const costAfter=(await budgetRoot.get()).data()!;
+  assert.ok((costAfter.counters as BudgetCounter[]).every(c=>c.reserved===40&&c.incurred===20));
+  assert.deepEqual(costAfter.lot.available,amount(3));
+  assertLotConservation(costAfter.lot as AccountedLot);
+  await assertFails(getDoc(doc(env.authenticatedContext('synthetic-member').firestore(),budgetRoot.path)));
+  console.log('PASS atomic credits plus technical budget, concurrent cap and cost replay');
+
 } finally {
   try { await env?.cleanup(); } finally { await deleteApp(app); }
 }
