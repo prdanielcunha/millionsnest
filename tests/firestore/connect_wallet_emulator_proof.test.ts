@@ -16,6 +16,9 @@ import { reserveCostBudget, settleCostBudget, type BudgetCounter, type BudgetSco
 
 import { buildConnectUsageSnapshot } from '../../src/server/services/connectUsageSnapshot.ts';
 
+import { createConnectUsageFirestoreRead } from '../../src/server/services/connectUsageFirestoreRead.ts';
+import { handleConnectUsageRead } from '../../src/server/services/connectUsageReadHandler.ts';
+
 const projectId = 'demo-connect-wallet-proof';
 if (process.env.GCLOUD_PROJECT !== projectId || process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') {
   throw new Error('Isolated local demo Firestore emulator required');
@@ -93,6 +96,46 @@ try {
   assert.deepEqual(readView.meters.sttSeconds,{granted:90,available:0,reserved:60,consumed:30,retired:0});
   console.log('PASS unknown delivery retention, atomic settlement/replay and authoritative read projection');
 
+  // Exercise the actual transaction adapter + HTTP handler with synthetic
+  // authority only. These are emulator-only paths, not production schema.
+  const authDoc=root.collection('testAuthority').doc('grant');
+  const readLots=root.collection('testReadLots');
+  await authDoc.set({active:true,uid:'synthetic-member',holderRef:'synthetic-lar'});
+  await readLots.doc(lot.id).set(after.lot);
+  const readPort=createConnectUsageFirestoreRead(db,async(tx,input)=>{
+    const authority=await tx.get(authDoc);
+    const a=authority.data();
+    if(!a?.active||a.uid!==input.uid||input.selection.appId!=='nestbalance'||
+      input.selection.holder.kind!=='household'||input.selection.holder.ref!==a.holderRef)return {kind:'denied'};
+    return {kind:'authorized',uid:input.uid,selection:input.selection,
+      scope:{walletId:lot.walletId,actorRef:'synthetic-member',appId:'nestbalance'},
+      validUntilMs:500,lotsQuery:readLots};
+  });
+  const selection={appId:'nestbalance',holder:{kind:'household' as const,ref:'synthetic-lar'}};
+  async function readHttp(uid='synthetic-member',holder=selection.holder,maxLots=10){
+    let status=0;let body:any;
+    const response={setHeader(_k:string,_v:string){},status(c:number){status=c;return this;},json(v:unknown){body=v;return v;}};
+    await handleConnectUsageRead({headers:{authorization:'Bearer fixture-token'},body:{...selection,holder}},response,{
+      verifyIdToken:async token=>{assert.equal(token,'fixture-token');return {uid};},
+      readAuthorizedLots:readPort,now:()=>210,maxLots,maxSnapshotAgeMs:290,
+    });
+    return {status,body};
+  }
+  const readOk=await readHttp();
+  assert.equal(readOk.status,200);
+  assert.deepEqual(readOk.body.snapshot,readView);
+  assert.equal((await readHttp('synthetic-other')).status,403);
+  assert.equal((await readHttp('synthetic-member',{kind:'household',ref:'other-lar'})).status,403);
+  await readLots.doc('extra').set({...after.lot,id:'extra'});
+  assert.equal((await readHttp('synthetic-member',selection.holder,1)).status,503);
+  await readLots.doc('extra').delete();
+  await readLots.doc('wrong').set({...after.lot,id:'wrong',walletId:'other-wallet'});
+  assert.equal((await readHttp()).status,503);
+  await readLots.doc('wrong').delete();
+  await authDoc.update({active:false});
+  assert.equal((await readHttp()).status,403);
+  console.log('PASS transactional balance read, HTTP projection, cross-holder denial, lot bound, and revocation');
+  
   // Existing reservations must remain reconcilable after the lot is revoked.
   await reserve('late',amount(1,1,0));
   await apply('late',{kind:'dispatch',eventId:'late_send',expectedRevision:0,nowMs:30,dispatchRef:'late_outbox'});
