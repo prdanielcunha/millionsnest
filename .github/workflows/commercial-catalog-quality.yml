@@ -1,9 +1,9 @@
 name: Hub commercial catalog quality
 on:
   push:
-    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','scripts/test_commercial_catalog_routes.ts','.github/workflows/commercial-catalog-quality.yml']
+    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','scripts/test_commercial_catalog_routes.ts','src/server/services/connectPackageQuote.ts','src/server/services/connectWalletAllocation.ts','src/server/services/connectWalletAccounting.ts','src/server/services/connectWalletFirestoreStore.ts','server.ts','src/server/services/EcosystemAccessResolver.ts','src/server/services/connectOrganizationUsageRead.ts','src/server/services/connectUsageFirestoreRead.ts','firestore.rules','src/server/services/connectUsageReadHandler.ts','scripts/test_connect_usage_read_handler.ts','src/server/services/connectUsageSnapshot.ts','scripts/test_connect_usage_snapshot.ts','src/server/services/connectCostBudget.ts','scripts/test_connect_cost_budget.ts','scripts/test_connect_wallet_accounting.ts','src/server/services/connectReservationLifecycle.ts','scripts/test_connect_reservation_lifecycle.ts','tests/firestore/connect_wallet_emulator_proof.ts','scripts/test_connect_package_quote.ts','scripts/test_connect_wallet_allocation.ts','.github/workflows/commercial-catalog-quality.yml']
   pull_request:
-    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','scripts/test_commercial_catalog_routes.ts','.github/workflows/commercial-catalog-quality.yml']
+    paths: ['src/lib/commercialCatalog.ts','src/server/services/CommercialCatalogRoutes.ts','src/components/admin/CommercialCatalogPanel.tsx','scripts/test_commercial_catalog_contract.ts','scripts/test_commercial_catalog_routes.ts','src/server/services/connectPackageQuote.ts','src/server/services/connectWalletAllocation.ts','src/server/services/connectWalletAccounting.ts','src/server/services/connectWalletFirestoreStore.ts','server.ts','src/server/services/EcosystemAccessResolver.ts','src/server/services/connectOrganizationUsageRead.ts','src/server/services/connectUsageFirestoreRead.ts','firestore.rules','src/server/services/connectUsageReadHandler.ts','scripts/test_connect_usage_read_handler.ts','src/server/services/connectUsageSnapshot.ts','scripts/test_connect_usage_snapshot.ts','src/server/services/connectCostBudget.ts','scripts/test_connect_cost_budget.ts','scripts/test_connect_wallet_accounting.ts','src/server/services/connectReservationLifecycle.ts','scripts/test_connect_reservation_lifecycle.ts','tests/firestore/connect_wallet_emulator_proof.ts','scripts/test_connect_package_quote.ts','scripts/test_connect_wallet_allocation.ts','.github/workflows/commercial-catalog-quality.yml']
 permissions:
   contents: read
 jobs:
@@ -15,8 +15,24 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - run: npm ci --no-audit --no-fund
       - run: node --import tsx scripts/test_commercial_catalog_contract.ts
       - run: node --import tsx scripts/test_commercial_catalog_routes.ts
+      - run: node --import tsx scripts/test_connect_package_quote.ts
+      - run: node --import tsx scripts/test_connect_wallet_allocation.ts
+      - run: node --import tsx scripts/test_connect_reservation_lifecycle.ts
+      - run: node --import tsx scripts/test_connect_wallet_accounting.ts
+      - run: node --import tsx scripts/test_connect_cost_budget.ts
+      - run: node --import tsx scripts/test_connect_usage_snapshot.ts
+      - run: node --import tsx scripts/test_connect_usage_read_handler.ts
+      - name: Prove wallet atomicity and client isolation in demo emulator
+        run: >-
+          npx firebase emulators:exec --config firebase.rules-test.json --only firestore
+          --project demo-connect-wallet-proof
+          "node --import tsx tests/firestore/connect_wallet_emulator_proof.ts"
       - run: npm run lint
       - run: npm run build

@@ -99,6 +99,8 @@ import { readCanonicalEcosystemSessionVersion, revokeCurrentEcosystemSession } f
 import { enforceHandoffRateLimit, validateHandoffOrigin, writeHandoffAuditEvent } from './src/server/services/HandoffSecurityService.js';
 import { handleEcosystemAccessProjectionRequest } from './src/server/services/EcosystemAccessProjectionService.js';
 import { handleConnectSessionContextRequest } from './src/server/services/ConnectSessionContextService.js';
+import { handleConnectUsageRead } from './src/server/services/connectUsageReadHandler.ts';
+import { createConnectCommercialUsageRead } from './src/server/services/connectOrganizationUsageRead.ts';
 import {
   handleConnectChannelGrantCreateRequest,
   handleConnectChannelSessionRequest
@@ -7612,6 +7614,26 @@ async function autoRepairSingleOrganizationUser(uid: string) {
       verifyIdToken: (token) => admin.auth().verifyIdToken(token),
       getDb: () => db || null,
       logger: console
+    });
+  });
+
+  // Read-only organization pilot; off unless explicitly enabled after homologation.
+  // Does not alter any existing billing, login, checkout, or WhatsApp routes.
+  app.post('/api/ecosystem/connect/usage', express.json({ limit: '4kb' }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, private');
+    const allowOrganization=process.env.CONNECT_ORGANIZATION_USAGE_READ_ENABLED==='true';
+    const allowNestBalance=process.env.CONNECT_NESTBALANCE_USAGE_READ_ENABLED==='true';
+    if (!allowOrganization&&!allowNestBalance) {
+      return res.status(404).json({ success: false, code: 'USAGE_NOT_ENABLED' });
+    }
+    const usageDb = getDb();
+    if (!usageDb) return res.status(503).json({ success: false, code: 'USAGE_UNAVAILABLE' });
+    return handleConnectUsageRead(req, res, {
+      verifyIdToken: (token) => admin.auth().verifyIdToken(token, true),
+      readAuthorizedLots: createConnectCommercialUsageRead(usageDb,{allowOrganization,allowNestBalance}),
+      now: () => Date.now(),
+      maxLots: 100,
+      maxSnapshotAgeMs: 30_000,
     });
   });
 
