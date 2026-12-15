@@ -8,12 +8,12 @@ type ResponseLike = {setHeader(name:string,value:string):void;status(code:number
 type ReadResult = {kind:'denied'} | {kind:'authorized';scope:UsageScope;lots:readonly AccountedLot[];complete:boolean;validUntilMs:number};
 export type UsageReadDependencies = {
   // Production adapter must verify revocation and token audience; not decode-only.
-  verifyIdToken(token:string):Promise<{uid:string}>;
+  verifyIdToken(token:string):Promise<{uid:string;auth_time?:number}>;
   // Single canonical, consistent server-side read: revalidate actor, holder,
   // commercial read capability, contract/app eligibility and domain membership.
   // Resolve wallet and opaque actor reference inside that boundary. Selection is
   // only a hint. Never grant based on organization membership alone.
-  readAuthorizedLots(input:{uid:string;selection:Selection;nowMs:number;maxLots:number}):Promise<ReadResult>;
+  readAuthorizedLots(input:{uid:string;authTimeSeconds?:number;selection:Selection;nowMs:number;maxLots:number}):Promise<ReadResult>;
   now():number;
   maxLots:number;
   maxSnapshotAgeMs:number;
@@ -40,13 +40,13 @@ export async function handleConnectUsageRead(req:RequestLike,res:ResponseLike,de
   if(typeof auth!=='string'||auth.length>16384||!/^Bearer [^\s]+$/i.test(auth))return error(401,'UNAUTHORIZED');
   const selection=parseSelection(req.body);
   if(!selection)return error(400,'INVALID_USAGE_SELECTION');
-  let uid:string;
-  try{uid=(await deps.verifyIdToken(auth.slice(7))).uid;if(typeof uid!=='string'||!uid.trim()||uid.length>256)throw Error('identity');}
+  let uid:string;let authTimeSeconds:number|undefined;
+  try{const verified=await deps.verifyIdToken(auth.slice(7));uid=verified.uid;authTimeSeconds=verified.auth_time;if(typeof uid!=='string'||!uid.trim()||uid.length>256)throw Error('identity');}
   catch{return error(401,'UNAUTHORIZED');}
   try{
     if(!positive(deps.maxLots)||!positive(deps.maxSnapshotAgeMs))throw Error('policy');
     const nowMs=deps.now();
-    const read=await deps.readAuthorizedLots({uid,selection,nowMs,maxLots:deps.maxLots});
+    const read=await deps.readAuthorizedLots({uid,selection,nowMs,maxLots:deps.maxLots,...(authTimeSeconds===undefined?{}:{authTimeSeconds})});
     if(read.kind==='denied')return error(403,'USAGE_ACCESS_DENIED');
     if(read.kind!=='authorized'||read.scope.appId!==selection.appId)throw Error('scope');
     const finishedMs=deps.now();
