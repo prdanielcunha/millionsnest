@@ -81,8 +81,11 @@ export async function resolveEcosystemAppAccess(params: {
   organizationId: string | null | undefined;
   appId: EcosystemAppId;
   db: admin.firestore.Firestore;
+  /** Optional caller transaction for consistent commercial authorization reads. */
+  transaction?: admin.firestore.Transaction;
 }): Promise<ResolvedAppAccess> {
-  const { uid, organizationId, appId, db } = params;
+  const { uid, organizationId, appId, db, transaction } = params;
+  const read = (ref: admin.firestore.DocumentReference) => transaction ? transaction.get(ref) : ref.get();
 
   const defaultDenied: ResolvedAppAccess = {
     appId,
@@ -105,7 +108,7 @@ export async function resolveEcosystemAppAccess(params: {
   }
 
   const userRef = db.collection('users').doc(uid);
-  const userDoc = await userRef.get();
+  const userDoc = await read(userRef);
 
   if (!userDoc.exists) {
     return { ...defaultDenied, denialReason: DENIAL_REASONS.USER_NOT_FOUND };
@@ -121,7 +124,7 @@ export async function resolveEcosystemAppAccess(params: {
   const hasGlobalRole = privilegePolicy.canManageGlobalGovernance;
 
   const orgRef = db.collection('organizations').doc(organizationId);
-  const orgDoc = await orgRef.get();
+  const orgDoc = await read(orgRef);
 
   if (!orgDoc.exists) {
     return { ...defaultDenied, systemRole, denialReason: DENIAL_REASONS.ORGANIZATION_NOT_FOUND };
@@ -195,7 +198,7 @@ export async function resolveEcosystemAppAccess(params: {
   }
 
   const memRef = db.collection(`organizations/${organizationId}/members`).doc(uid);
-  const memDoc = await memRef.get();
+  const memDoc = await read(memRef);
 
   if (!memDoc.exists) {
     return { ...defaultDenied, systemRole, denialReason: DENIAL_REASONS.MEMBERSHIP_NOT_FOUND };
@@ -279,13 +282,13 @@ export async function resolveEcosystemAppAccess(params: {
   }
 
   if (appId === 'nestlocal') {
-    const subDoc = await db.collection('subscriptions').doc(organizationId).get();
+    const subDoc = await read(db.collection('subscriptions').doc(organizationId));
     const appSubscription = subDoc.exists ? subDoc.data()?.apps?.nestlocal : null;
     const orgAppAccess = orgData.apps?.nestlocal;
     // Dedicated server-issued, no-card internal trial. Strictly opt-in; does not modify Stripe.
     const internalTrialEnabled = process.env.NESTLOCAL_INTERNAL_TRIAL_ENABLED === 'true';
     const trialDoc = internalTrialEnabled
-      ? await db.collection('nestlocal_internal_trials').doc(organizationId).get()
+      ? await read(db.collection('nestlocal_internal_trials').doc(organizationId))
       : null;
     const internalTrialActive = internalTrialEnabled &&
       isNestLocalInternalTrialActive(trialDoc?.exists ? trialDoc.data() : null);
@@ -425,7 +428,7 @@ export async function resolveEcosystemAppAccess(params: {
       typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
     );
     if (recordedOwners.length && new Set(recordedOwners).size === 1) {
-      const ownerDoc = await db.collection('users').doc(recordedOwners[0]).get();
+      const ownerDoc = await read(db.collection('users').doc(recordedOwners[0]));
       const ownerData = ownerDoc.data() || {};
       const ceoActive = ownerDoc.exists && ownerData.systemRole === 'ceo' &&
         ownerData.disabled !== true &&
@@ -454,7 +457,7 @@ export async function resolveEcosystemAppAccess(params: {
     }
 
     const subRef = db.collection('subscriptions').doc(organizationId);
-    const subDoc = await subRef.get();
+    const subDoc = await read(subRef);
 
     // The acquisition flag stops issuing NEW grants, never recognition of an
     // EXISTING Hub grant. Only a verified MusicScale-specific Stripe contract
@@ -464,7 +467,7 @@ export async function resolveEcosystemAppAccess(params: {
       hasActiveStripeMusicScaleContract(subDoc.data());
     if (orgData.apps?.musicscale?.trialSource === 'hub_internal_trial' &&
         !musicScalePaidContract) {
-      const trialSnap = await db.collection('musicscale_internal_trials').doc(organizationId).get();
+      const trialSnap = await read(db.collection('musicscale_internal_trials').doc(organizationId));
       if(isPendingMusicScaleHubTrial(trialSnap.data(),organizationId)) {
         // Launch only. Domain APIs and Rules still require an active grant.
         return {appId,organizationId,accessible:false,launchable:true,denialReason:'TRIAL_PENDING_FIRST_ACCESS',readOnly:true,canWrite:false,canUseAI:false,
