@@ -14,6 +14,8 @@ import { reserveLotUnits, settleLotUnits, retireUnavailable, assertLotConservati
 
 import { reserveCostBudget, settleCostBudget, type BudgetCounter, type BudgetScope, type BudgetHold } from '../../src/server/services/connectCostBudget.ts';
 
+import { buildConnectUsageSnapshot } from '../../src/server/services/connectUsageSnapshot.ts';
+
 const projectId = 'demo-connect-wallet-proof';
 if (process.env.GCLOUD_PROJECT !== projectId || process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') {
   throw new Error('Isolated local demo Firestore emulator required');
@@ -86,7 +88,10 @@ try {
   assert.deepEqual(after.lot.consumed,amount(0,0,30));
   assert.deepEqual(after.lot.reserved,amount(2,2,60));
   assert.equal((await op('same').collection('events').get()).size,4);
-  console.log('PASS unknown delivery retention and atomic settlement/replay');
+  const readView=buildConnectUsageSnapshot({scope:{walletId:lot.walletId,actorRef:'synthetic-member',appId:'nestbalance'},lots:[after.lot as AccountedLot],complete:true,nowMs:210,validUntilMs:500,maxLots:10});
+  assert.deepEqual(readView.meters.messages,{granted:3,available:1,reserved:2,consumed:0,retired:0});
+  assert.deepEqual(readView.meters.sttSeconds,{granted:90,available:0,reserved:60,consumed:30,retired:0});
+  console.log('PASS unknown delivery retention, atomic settlement/replay and authoritative read projection');
 
   // Existing reservations must remain reconcilable after the lot is revoked.
   await reserve('late',amount(1,1,0));
