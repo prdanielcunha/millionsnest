@@ -23,6 +23,8 @@ import { createConnectOrganizationUsageRead, createConnectCommercialUsageRead, c
 
 import { createConnectWalletFirestoreStore, CONNECT_BUDGET_ROOT, type ConnectWalletStorePorts } from '../../src/server/services/connectWalletFirestoreStore.ts';
 
+import { createConnectWalletIssuance, connectIssuanceKey, CONNECT_ISSUANCE_ROOT, CONNECT_ISSUANCE_RECEIPTS_ROOT } from '../../src/server/services/connectWalletIssuance.ts';
+
 const projectId = 'demo-connect-wallet-proof';
 if (process.env.GCLOUD_PROJECT !== projectId || process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') {
   throw new Error('Isolated local demo Firestore emulator required');
@@ -408,6 +410,57 @@ try {
     await assertFails(setDoc(doc(untrusted,path),{forged:true}));
   }
   console.log('PASS actual Firestore wallet store, concurrent credit/cost holds, replay, revocation, unknown cost and overrun');
+
+  // Approval documents are synthetic trusted upstream fixtures, never payment calls.
+  const issueWallet=db.collection(CONNECT_WALLET_ROOT).doc('issuance-wallet');
+  await issueWallet.set({schemaVersion:1,status:'active',holderKind:'personal',holderRef:'issuer-user',eligibleAppIds:['nestbalance'],expiresAtMs:10000});
+  const approval={schemaVersion:1,status:'approved',sourceKind:'verified_payment' as const,sourceRef:'synthetic-checkout-1',walletId:issueWallet.id,
+    holderKind:'personal',holderRef:'issuer-user',eligibleAppIds:['nestbalance'],lotKind:'extra',startsAtMs:100,expiresAtMs:5000,approvalExpiresAtMs:1000,policyVersion:'synthetic-v1',grants:amount(20,5,60,2,3)};
+  const key=connectIssuanceKey(approval.sourceKind,approval.sourceRef);
+  const approvalRef=db.collection(CONNECT_ISSUANCE_ROOT).doc(key);
+  const receiptRef=db.collection(CONNECT_ISSUANCE_RECEIPTS_ROOT).doc(key);
+  const issuance=createConnectWalletIssuance(db,{enabled:true,now:()=>200,maxLots:2});
+  await assert.rejects(createConnectWalletIssuance(db,{enabled:false,now:()=>200})(key),/ISSUANCE_DISABLED/);
+  await assert.rejects(issuance(key),/ISSUANCE_APPROVAL_INVALID/);
+  await approvalRef.set({...approval,holderRef:'other-person'});
+  await assert.rejects(issuance(key),/ISSUANCE_WALLET_SCOPE/);
+  await approvalRef.set(approval);
+  const issued=await Promise.all([issuance(key),issuance(key)]);
+  assert.equal(issued.filter(r=>r.created).length,1);
+  assert.equal((await issueWallet.collection('lots').get()).size,1);
+  assert.equal((await receiptRef.get()).exists,true);
+  const issuedLotRef=issueWallet.collection('lots').doc(key);
+  const issuedLot=(await issuedLotRef.get()).data() as AccountedLot;
+  assertLotConservation(issuedLot);
+  assert.deepEqual(issuedLot.available,approval.grants);
+  const spent=reserveLotUnits([issuedLot],issueWallet.id,'nestbalance',[{lotId:key,meter:'messages',quantity:1}],250)[0];
+  await issuedLotRef.set(spent);
+  assert.equal((await issuance(key)).created,false);
+  assert.equal((await issuedLotRef.get()).data()?.available.messages,19,'replay never replenishes spent units');
+  await approvalRef.update({grants:amount(21,5,60,2,3)});
+  await assert.rejects(issuance(key),/ISSUANCE_REPLAY_CONFLICT/);
+  await approvalRef.set(approval);
+  assert.equal((await createConnectWalletIssuance(db,{enabled:true,now:()=>6000})(key)).created,false,'historical receipt replay does not reissue');
+  const expired={...approval,sourceRef:'expired-approval',approvalExpiresAtMs:200};
+  const expiredKey=connectIssuanceKey(expired.sourceKind,expired.sourceRef);
+  await db.collection(CONNECT_ISSUANCE_ROOT).doc(expiredKey).set(expired);
+  await assert.rejects(issuance(expiredKey),/ISSUANCE_EXPIRED/);
+  const renewal={...approval,sourceKind:'verified_renewal' as const,sourceRef:'synthetic-renewal-1',lotKind:'recurring'};
+  const renewalKey=connectIssuanceKey(renewal.sourceKind,renewal.sourceRef);
+  await db.collection(CONNECT_ISSUANCE_ROOT).doc(renewalKey).set(renewal);
+  assert.equal((await issuance(renewalKey)).created,true);
+  const trial={...approval,sourceKind:'approved_trial' as const,sourceRef:'synthetic-trial-1',lotKind:'trial'};
+  const trialKey=connectIssuanceKey(trial.sourceKind,trial.sourceRef);
+  await db.collection(CONNECT_ISSUANCE_ROOT).doc(trialKey).set(trial);
+  await assert.rejects(issuance(trialKey),/ISSUANCE_LOT_BOUND/);
+  assert.equal((await db.collection(CONNECT_ISSUANCE_RECEIPTS_ROOT).doc(trialKey).get()).exists,false);
+  const issuanceClient=env.authenticatedContext('issuer-user').firestore();
+  for(const ref of [approvalRef,receiptRef,issuedLotRef]){
+    await assertFails(getDoc(doc(issuanceClient,ref.path)));
+    await assertFails(setDoc(doc(issuanceClient,ref.path),{status:'approved'}));
+  }
+  console.log('PASS actual transactional approved issuance, replay, conflict, expiry, lot limit and client isolation');
+
 
 
 } finally {
