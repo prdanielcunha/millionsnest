@@ -209,6 +209,8 @@ try {
     assert.equal((await combinedRead({...req,uid:'synthetic-other'})).kind,'denied');
     assert.equal((await combinedRead({...req,authTimeSeconds:undefined})).kind,'denied');
     await db.collection('users').doc(actor).update({nestBalanceRevokedBeforeSeconds:100});
+    const actorClient=env.authenticatedContext(actor).firestore();
+    await assertFails(setDoc(doc(actorClient,'users',actor),{nestBalanceRevokedBeforeSeconds:0},{merge:true}));
     assert.equal((await combinedRead(req)).kind,'denied','app-specific session revoked');
     await db.collection('users').doc(actor).update({nestBalanceRevokedBeforeSeconds:0});
     await grant.update({status:'revoked'});
