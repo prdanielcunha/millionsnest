@@ -23,7 +23,7 @@ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 function parseSelection(value:unknown):Selection|null {
   if(!record(value)||Object.keys(value).length!==2||!id(value.appId)||!record(value.holder)||
     Object.keys(value.holder).length!==2||!id(value.holder.ref)||
-    !['organization','household','personal'].includes(String(value.holder.kind)))return null;
+    typeof value.holder.kind!=='string'||!['organization','household','personal'].includes(value.holder.kind))return null;
   if(value.appId==='nestbalance'&&value.holder.kind==='organization')return null;
   if(value.appId==='nestfinance'&&value.holder.kind!=='organization')return null;
   return {appId:value.appId,holder:{kind:value.holder.kind as HolderSelector['kind'],ref:value.holder.ref}};
@@ -33,7 +33,7 @@ const positive=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeIntege
  * database schema or fallback identity. No data reads until token verified.
  * Does not implement the mandatory canonical read port or grant permission.
  */
-export async function handleConnectUsageRead(req:RequestLike,res:ResponseLike,deps:UsageReadDependencies):Promise<unknown>{
+export async function handleConnectUsageRead(req:RequestLike,res:ResponseLike,deps:UsageReadDependencies,mode:'snapshot'|'scope'='snapshot'):Promise<unknown>{
   for(const [k,v] of [['Cache-Control','no-store, private'],['Pragma','no-cache'],['Expires','0'],['Surrogate-Control','no-store']])res.setHeader(k,v);
   const error=(status:number,code:string)=>res.status(status).json({success:false,code});
   const auth=req.headers.authorization;
@@ -54,6 +54,7 @@ export async function handleConnectUsageRead(req:RequestLike,res:ResponseLike,de
     const snapshot=buildConnectUsageSnapshot({scope:read.scope,lots:read.lots,complete:read.complete,nowMs,
       validUntilMs:Math.min(read.validUntilMs,nowMs+deps.maxSnapshotAgeMs),maxLots:deps.maxLots});
     if(finishedMs>=snapshot.validUntilMs)throw Error('expired');
+    if(mode==='scope')return res.status(200).json({success:true,selection,scope:snapshot.scope,validUntilMs:snapshot.validUntilMs});
     return res.status(200).json({success:true,snapshot});
   }catch{return error(503,'USAGE_UNAVAILABLE');}
 }
