@@ -544,8 +544,11 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isAuthenticated() && (userId == request.auth.uid || isSystemAdmin() || ('organizationId' in resource.data && checkOrgAccess(resource.data.organizationId)));
-      allow create: if isAuthenticated() && isSystemAdmin();
-      allow update: if isAuthenticated() && (
+      allow create: if isAuthenticated() && isSystemAdmin() &&
+        !request.resource.data.keys().hasAny(['nestBalanceRevokedBeforeSeconds']);
+      // App session revocation is a trusted-server field, never a client preference.
+      allow update: if isAuthenticated() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['nestBalanceRevokedBeforeSeconds']) && (
         isSystemAdmin() ||
         (
           (isOwner(userId) || (resource != null && 'organizationId' in resource.data && isOrgAdmin(resource.data.organizationId))) &&
