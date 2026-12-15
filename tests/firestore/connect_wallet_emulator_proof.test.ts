@@ -21,6 +21,8 @@ import { handleConnectUsageRead } from '../../src/server/services/connectUsageRe
 
 import { createConnectOrganizationUsageRead, createConnectCommercialUsageRead, connectCommercialAccessKey, connectOrganizationAccessKey, CONNECT_ACCESS_ROOT, CONNECT_WALLET_ROOT } from '../../src/server/services/connectOrganizationUsageRead.ts';
 
+import { createConnectWalletFirestoreStore, CONNECT_BUDGET_ROOT, type ConnectWalletStorePorts } from '../../src/server/services/connectWalletFirestoreStore.ts';
+
 const projectId = 'demo-connect-wallet-proof';
 if (process.env.GCLOUD_PROJECT !== projectId || process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') {
   throw new Error('Isolated local demo Firestore emulator required');
@@ -317,6 +319,96 @@ try {
   assertLotConservation(costAfter.lot as AccountedLot);
   await assertFails(getDoc(doc(env.authenticatedContext('synthetic-member').firestore(),budgetRoot.path)));
   console.log('PASS atomic credits plus technical budget, concurrent cap and cost replay');
+
+  // Actual repository adapter, using only synthetic trusted authority/evidence.
+  const storeScope={walletId:'store-wallet',actorRef:'store-actor',appId:'nestbalance'};
+  const storeWallet=db.collection(CONNECT_WALLET_ROOT).doc(storeScope.walletId);
+  const storeLot:AccountedLot={...lot,id:'store-lot',walletId:storeScope.walletId,eligibleAppIds:['nestbalance'],available:amount(5,5,150),granted:amount(5,5,150)};
+  await storeWallet.set({schemaVersion:1,status:'active',holderKind:'personal',holderRef:'store-user',eligibleAppIds:['nestbalance'],expiresAtMs:9000});
+  const storeLotRef=storeWallet.collection('lots').doc(storeLot.id);
+  await storeLotRef.set(storeLot);
+  const storeKeys=budgetScopes.map(scope=>'store_'+scope);
+  for(const [i,key] of storeKeys.entries())await db.collection(CONNECT_BUDGET_ROOT).doc(key).set({key,scope:budgetScopes[i],periodId:'store_period',currency:'BRL',unit:'micro-BRL',limit:100,reserved:0,incurred:0});
+  const control=root.collection('testAuthority').doc('store-control');
+  await control.set({active:true,costKnown:true,ceiling:50,evidence:true});
+  let nowMs=100;
+  const ports:ConnectWalletStorePorts={
+    now:()=>nowMs,maxHoldMs:1000,
+    admit:async(tx,request)=>{
+      const a=(await tx.get(control)).data();
+      if(!a?.active||JSON.stringify(request.scope)!==JSON.stringify(storeScope))return null;
+      return {scope:storeScope,validUntilMs:5000,policyVersion:'fixture-v1',budgetKeys:storeKeys,
+        estimate:a.costKnown?{known:true,ceiling:a.ceiling}:{known:false}};
+    },
+    authorizeEvent:async(tx,stored,command)=>{
+      const a=(await tx.get(control)).data();
+      return a?.evidence===true&&stored.scope.actorRef===storeScope.actorRef&&(!('kind' in command)||command.kind!=='dispatch'||a.active===true);
+    }
+  };
+  const defaultOff=createConnectWalletFirestoreStore(db,ports);
+  const store=createConnectWalletFirestoreStore(db,{...ports,allowPositiveCost:true});
+  const requestFor=(key:string,demand=amount(1,1,30))=>({scope:storeScope,idempotencyKey:key,correlationId:'corr-'+key,requestFingerprint:'a'.repeat(64),channel:'whatsapp' as const,demand});
+  await assert.rejects(defaultOff.reserve(requestFor('off')),/BUDGET_POSITIVE_COST_DISABLED/);
+  await control.update({costKnown:false});
+  await assert.rejects(store.reserve(requestFor('unknown')),/BUDGET_COST_UNKNOWN/);
+  await control.update({costKnown:true});
+  await assert.rejects(store.reserve({...requestFor('inapp'),channel:'inapp'}),/WALLET_REQUEST_INVALID/);
+  assert.deepEqual((await storeLotRef.get()).data()?.available,amount(5,5,150));
+  assert.equal((await storeWallet.collection('operations').get()).size,0);
+  const doubles=await Promise.all([store.reserve(requestFor('same')),store.reserve(requestFor('same'))]);
+  assert.equal(doubles.filter(r=>r.created).length,1);
+  const firstOp=doubles[0].reservation.operationId;
+  await assert.rejects(store.reserve(requestFor('same',amount(2,1,30))),/RESERVE_CONFLICT/);
+  const competitors=await Promise.allSettled([store.reserve(requestFor('race-a')),store.reserve(requestFor('race-b'))]);
+  const winners=competitors.filter(r=>r.status==='fulfilled');
+  assert.equal(winners.length,1);
+  const winner=winners[0];
+  if(winner.status!=='fulfilled')throw Error('expected winner');
+  const secondOp=winner.value.reservation.operationId;
+  assert.deepEqual((await storeLotRef.get()).data()?.available,amount(3,3,90));
+  const dispatch={kind:'dispatch' as const,eventId:'dispatch',expectedRevision:0,dispatchRef:'verified-dispatch'};
+  await assert.rejects(store.apply({...storeScope,actorRef:'other-actor'},firstOp,dispatch),/WALLET_OPERATION_SCOPE/);
+  await assert.rejects(defaultOff.apply(storeScope,firstOp,dispatch),/BUDGET_POSITIVE_COST_DISABLED/);
+  nowMs=110;
+  const dispatches=await Promise.all([store.apply(storeScope,firstOp,dispatch),store.apply(storeScope,firstOp,dispatch)]);
+  assert.equal(dispatches.filter(r=>!r.replay).length,1);
+  await store.apply(storeScope,firstOp,{kind:'unknown',eventId:'unknown',expectedRevision:1,dispatchRef:'verified-dispatch'});
+  await assert.rejects(store.apply(storeScope,firstOp,{kind:'cancel',eventId:'cancel',expectedRevision:2}),/RELEASE_NOT_ALLOWED/);
+  await assert.rejects(store.reconcileCost(storeScope,firstOp,{eventId:'premature',outcome:{known:true,incurred:0}}),/WALLET_COST_NOT_FINAL/);
+  await control.update({evidence:false});
+  const finish={kind:'settle' as const,eventId:'settle',expectedRevision:2,dispatchRef:'verified-dispatch',consumed:amount(0,0,30)};
+  await assert.rejects(store.apply(storeScope,firstOp,finish),/WALLET_EVENT_DENIED/);
+  await control.update({evidence:true});
+  nowMs=130;
+  const finished=await Promise.all([store.apply(storeScope,firstOp,finish),store.apply(storeScope,firstOp,finish)]);
+  assert.equal(finished.filter(r=>!r.replay).length,1);
+  assert.deepEqual((await storeLotRef.get()).data()?.available,amount(4,4,90));
+  assert.deepEqual((await storeLotRef.get()).data()?.consumed,amount(0,0,30));
+  assert.equal((await store.reconcileCost(storeScope,firstOp,{eventId:'cost-unknown',outcome:{known:false}})).pending,true);
+  const reconciles=await Promise.all([store.reconcileCost(storeScope,firstOp,{eventId:'cost-final',outcome:{known:true,incurred:80}}),store.reconcileCost(storeScope,firstOp,{eventId:'cost-final',outcome:{known:true,incurred:80}})]);
+  assert.equal(reconciles.filter(r=>!r.replay).length,1);
+  assert.equal(reconciles.find(r=>!r.replay)?.overrunKeys.length,6);
+  await assert.rejects(store.reconcileCost(storeScope,firstOp,{eventId:'cost-conflict',outcome:{known:true,incurred:81}}),/COST_EVENT_CONFLICT/);
+  await assert.rejects(store.apply(storeScope,secondOp,dispatch),/WALLET_BUDGET_OVERRUN/);
+  await control.update({active:false});
+  await assert.rejects(store.reserve(requestFor('revoked')),/WALLET_ADMISSION_DENIED/);
+  await assert.rejects(store.apply(storeScope,secondOp,dispatch),/WALLET_EVENT_DENIED/);
+  // Historical reconciliation and unused release stay available after revocation.
+  await store.apply(storeScope,secondOp,{kind:'cancel',eventId:'cancel',expectedRevision:0});
+  await store.reconcileCost(storeScope,secondOp,{eventId:'cost-zero',outcome:{known:true,incurred:0}});
+  assert.deepEqual((await storeLotRef.get()).data()?.available,amount(5,5,120));
+  for(const key of storeKeys){
+    const value=(await db.collection(CONNECT_BUDGET_ROOT).doc(key).get()).data();
+    assert.equal(value?.reserved,0);assert.equal(value?.incurred,80);
+  }
+  assert.equal((await storeWallet.collection('operations').doc(firstOp).collection('events').get()).size,5);
+  const untrusted=env.authenticatedContext('store-user').firestore();
+  for(const path of [storeWallet.path,storeLotRef.path,storeWallet.collection('operations').doc(firstOp).path,db.collection(CONNECT_BUDGET_ROOT).doc(storeKeys[0]).path]){
+    await assertFails(getDoc(doc(untrusted,path)));
+    await assertFails(setDoc(doc(untrusted,path),{forged:true}));
+  }
+  console.log('PASS actual Firestore wallet store, concurrent credit/cost holds, replay, revocation, unknown cost and overrun');
+
 
 } finally {
   try { await env?.cleanup(); } finally { await deleteApp(app); }
