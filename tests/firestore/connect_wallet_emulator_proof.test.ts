@@ -19,7 +19,7 @@ import { buildConnectUsageSnapshot } from '../../src/server/services/connectUsag
 import { createConnectUsageFirestoreRead } from '../../src/server/services/connectUsageFirestoreRead.ts';
 import { handleConnectUsageRead } from '../../src/server/services/connectUsageReadHandler.ts';
 
-import { createConnectOrganizationUsageRead, connectOrganizationAccessKey, CONNECT_ACCESS_ROOT, CONNECT_WALLET_ROOT } from '../../src/server/services/connectOrganizationUsageRead.ts';
+import { createConnectOrganizationUsageRead, createConnectCommercialUsageRead, connectCommercialAccessKey, connectOrganizationAccessKey, CONNECT_ACCESS_ROOT, CONNECT_WALLET_ROOT } from '../../src/server/services/connectOrganizationUsageRead.ts';
 
 const projectId = 'demo-connect-wallet-proof';
 if (process.env.GCLOUD_PROJECT !== projectId || process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') {
@@ -183,6 +183,47 @@ try {
     }
   }
   console.log('PASS canonical app resolver, explicit commercial grant, wallet binding, revocation and client-deny');
+
+  // NestBalance canonical user/Lar membership and session revocation.
+  const homeId='synthetic-lar-a',homeRef=db.collection('households').doc(homeId);
+  const homeMember=homeRef.collection('members').doc(actor);
+  await homeRef.set({ownerUid:actor});
+  await homeMember.set({role:'member'});
+  const combinedRead=createConnectCommercialUsageRead(db,{allowOrganization:true,allowNestBalance:true});
+  const personalOnly=createConnectCommercialUsageRead(db,{allowOrganization:false,allowNestBalance:true});
+  for(const holder of [{kind:'personal' as const,ref:actor},{kind:'household' as const,ref:homeId}]){
+    const wid='synthetic-wallet-'+holder.kind;
+    const wallet=db.collection(CONNECT_WALLET_ROOT).doc(wid);
+    const grant=db.collection(CONNECT_ACCESS_ROOT).doc(connectCommercialAccessKey(actor,'nestbalance',holder.kind,holder.ref));
+    const req={uid:actor,authTimeSeconds:100,selection:{appId:'nestbalance',holder},nowMs:210,maxLots:10};
+    assert.equal((await combinedRead(req)).kind,'denied','domain membership alone is not commercial access');
+    await wallet.set({schemaVersion:1,status:'active',holderKind:holder.kind,holderRef:holder.ref,eligibleAppIds:['nestbalance'],expiresAtMs:900});
+    await grant.set({schemaVersion:1,status:'active',uid:actor,appId:'nestbalance',holderKind:holder.kind,holderRef:holder.ref,readUsage:true,walletId:wid,actorRef:'synthetic-actor',expiresAtMs:800});
+    await wallet.collection('lots').doc(lot.id).set({...after.lot,walletId:wid,eligibleAppIds:['nestbalance']});
+    const read=await combinedRead(req);
+    assert.equal(read.kind,'authorized');
+    if(read.kind!=='authorized')throw Error('expected NestBalance authorized');
+    assert.equal(read.scope.walletId,wid);
+    assert.equal((await canonicalRead(req)).kind,'denied','organization flag cannot activate NestBalance');
+    assert.equal((await personalOnly(req)).kind,'authorized');
+    assert.equal((await combinedRead({...req,uid:'synthetic-other'})).kind,'denied');
+    assert.equal((await combinedRead({...req,authTimeSeconds:undefined})).kind,'denied');
+    await db.collection('users').doc(actor).update({nestBalanceRevokedBeforeSeconds:100});
+    assert.equal((await combinedRead(req)).kind,'denied','app-specific session revoked');
+    await db.collection('users').doc(actor).update({nestBalanceRevokedBeforeSeconds:0});
+    await grant.update({status:'revoked'});
+    assert.equal((await combinedRead(req)).kind,'denied');
+    await grant.update({status:'active'});
+    if(holder.kind==='household'){
+      await homeMember.delete();
+      assert.equal((await combinedRead(req)).kind,'denied','removed Lar member');
+    }else{
+      assert.equal((await combinedRead({...req,selection:{appId:'nestbalance',holder:{kind:'personal',ref:'other-user'}}})).kind,'denied');
+    }
+  }
+  assert.equal((await personalOnly(request)).kind,'denied','NestBalance flag does not activate organizations');
+  console.log('PASS NestBalance personal/Lar isolation, session revocation, domain membership and independent flags');
+
 
   // Existing reservations must remain reconcilable after the lot is revoked.
   await reserve('late',amount(1,1,0));
