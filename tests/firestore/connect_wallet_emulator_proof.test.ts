@@ -19,6 +19,8 @@ import { buildConnectUsageSnapshot } from '../../src/server/services/connectUsag
 import { createConnectUsageFirestoreRead } from '../../src/server/services/connectUsageFirestoreRead.ts';
 import { handleConnectUsageRead } from '../../src/server/services/connectUsageReadHandler.ts';
 
+import { createConnectOrganizationUsageRead, connectOrganizationAccessKey, CONNECT_ACCESS_ROOT, CONNECT_WALLET_ROOT } from '../../src/server/services/connectOrganizationUsageRead.ts';
+
 const projectId = 'demo-connect-wallet-proof';
 if (process.env.GCLOUD_PROJECT !== projectId || process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') {
   throw new Error('Isolated local demo Firestore emulator required');
@@ -136,6 +138,52 @@ try {
   assert.equal((await readHttp()).status,403);
   console.log('PASS transactional balance read, HTTP projection, cross-holder denial, lot bound, and revocation');
   
+  // Exercise the production candidate resolver against real canonical app-access
+  // documents and server-only commercial records, exclusively in the demo emulator.
+  const orgId='synthetic-commercial-org',actor='synthetic-commercial-user',walletId='synthetic-commercial-wallet',appId='nestjourney';
+  const orgRef=db.collection('organizations').doc(orgId);
+  const memberRef=orgRef.collection('members').doc(actor);
+  const walletRef=db.collection(CONNECT_WALLET_ROOT).doc(walletId);
+  const grantRef=db.collection(CONNECT_ACCESS_ROOT).doc(connectOrganizationAccessKey(actor,appId,orgId));
+  await db.collection('users').doc(actor).set({status:'active',systemRole:'user'});
+  await orgRef.set({status:'active',apps:{nestjourney:{status:'active'}}});
+  await memberRef.set({status:'active',enabled:true,role:'member'});
+  const canonicalRead=createConnectOrganizationUsageRead(db);
+  const request={uid:actor,selection:{appId,holder:{kind:'organization' as const,ref:orgId}},nowMs:210,maxLots:10};
+  assert.equal((await canonicalRead(request)).kind,'denied','app membership alone is not commercial access');
+  await walletRef.set({schemaVersion:1,status:'active',holderKind:'organization',holderRef:orgId,eligibleAppIds:[appId],expiresAtMs:900});
+  await grantRef.set({schemaVersion:1,status:'active',uid:actor,appId,holderKind:'organization',holderRef:orgId,readUsage:true,walletId,actorRef:'synthetic-actor',expiresAtMs:800});
+  await walletRef.collection('lots').doc(lot.id).set({...after.lot,walletId,eligibleAppIds:[appId]});
+  const commercial=await canonicalRead(request);
+  assert.equal(commercial.kind,'authorized');
+  if(commercial.kind!=='authorized')throw Error('expected authorized');
+  assert.equal(commercial.scope.walletId,walletId);
+  assert.equal(commercial.validUntilMs,800);
+  assert.deepEqual(commercial.lots[0].available,amount(1,1,0));
+  assert.equal((await canonicalRead({...request,uid:'synthetic-other'})).kind,'denied');
+  assert.equal((await canonicalRead({...request,selection:{appId:'nestbalance',holder:{kind:'household',ref:orgId}}})).kind,'denied');
+  await memberRef.update({enabled:false});
+  assert.equal((await canonicalRead(request)).kind,'denied','canonical membership revocation');
+  await memberRef.update({enabled:true});
+  await orgRef.update({'apps.nestjourney.status':'inactive'});
+  assert.equal((await canonicalRead(request)).kind,'denied','canonical app entitlement revocation');
+  await orgRef.update({'apps.nestjourney.status':'active'});
+  await grantRef.update({status:'revoked'});
+  assert.equal((await canonicalRead(request)).kind,'denied','commercial grant revocation');
+  await grantRef.update({status:'active'});
+  await walletRef.update({holderRef:'other-org'});
+  assert.equal((await canonicalRead(request)).kind,'denied','foreign wallet');
+  await walletRef.update({holderRef:orgId});
+  assert.equal((await canonicalRead({...request,nowMs:800})).kind,'denied','expired grant');
+  for(const uid of [actor,'synthetic-other']){
+    const client=env.authenticatedContext(uid).firestore();
+    for(const ref of [grantRef,walletRef,walletRef.collection('lots').doc(lot.id)]){
+      await assertFails(getDoc(doc(client,ref.path)));
+      await assertFails(setDoc(doc(client,ref.path),{status:'active'}));
+    }
+  }
+  console.log('PASS canonical app resolver, explicit commercial grant, wallet binding, revocation and client-deny');
+
   // Existing reservations must remain reconcilable after the lot is revoked.
   await reserve('late',amount(1,1,0));
   await apply('late',{kind:'dispatch',eventId:'late_send',expectedRevision:0,nowMs:30,dispatchRef:'late_outbox'});
