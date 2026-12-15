@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import type { Firestore, Transaction, DocumentSnapshot } from 'firebase-admin/firestore';
 import { CONNECT_WALLET_ROOT } from './connectOrganizationUsageRead.ts';
 import { WALLET_METERS, planWalletAllocation, type Amounts } from './connectWalletAllocation.ts';
 import { assertLotConservation, reserveLotUnits, settleLotUnits, type AccountedLot } from './connectWalletAccounting.ts';
@@ -38,6 +38,7 @@ const eventLimit=32;
 
 /** Server-only Firestore candidate. Actual canonical wallet lots, separate
  * budget docs, operation receipts and lot/budget writes share transactions.
+ * WhatsApp package reservations only; in-app technical budgeting is separate.
  * Not a registered HTTP route. No provider, payment, grant or cost authorization
  * is implied by constructing this service. No callbacks perform external IO.
  */
@@ -48,7 +49,7 @@ export function createConnectWalletFirestoreStore(db:Firestore,ports:ConnectWall
   const operation=(scope:Scope,opId:string)=>wallet(scope).collection('operations').doc(opId);
   const budget=(key:string)=>db.collection(CONNECT_BUDGET_ROOT).doc(key);
   const clock=()=>{const t=ports.now();if(!uint(t))throw Error('WALLET_CLOCK_INVALID');return t;};
-  const loadLot=(s:FirebaseFirestore.DocumentSnapshot,walletId:string)=>{
+  const loadLot=(s:DocumentSnapshot,walletId:string)=>{
     const lot=s.data() as AccountedLot;assertLotConservation(lot);
     if(s.id!==lot.id||lot.walletId!==walletId)throw Error('WALLET_LOT_SCOPE');return lot;
   };
@@ -57,7 +58,7 @@ export function createConnectWalletFirestoreStore(db:Firestore,ports:ConnectWall
     return Promise.all(keys.map(async k=>{const s=await tx.get(budget(k));const c=s.data() as BudgetCounter;
       if(!c||c.key!==k)throw Error('WALLET_BUDGET_MISSING');return c;}));
   };
-  const loadStored=(s:FirebaseFirestore.DocumentSnapshot,scope:Scope,opId:string)=>{
+  const loadStored=(s:DocumentSnapshot,scope:Scope,opId:string)=>{
     const stored=s.data() as Stored;
     if(!stored||stored.schemaVersion!==1||!same(stored.scope,scope)||stored.reservation.operationId!==opId||
       stored.reservation.walletId!==scope.walletId||stored.reservation.appId!==scope.appId||
@@ -73,10 +74,9 @@ export function createConnectWalletFirestoreStore(db:Firestore,ports:ConnectWall
   async function reserve(request:AdmissionRequest){
     requireScope(request.scope);
     if(!id(request.idempotencyKey)||!id(request.correlationId)||!/^([a-f0-9]{64})$/.test(request.requestFingerprint)||
-      !['whatsapp','inapp'].includes(request.channel)||!request.demand||
+      request.channel!=='whatsapp'||!request.demand||
       Object.keys(request.demand).length!==WALLET_METERS.length||WALLET_METERS.some(k=>!uint(request.demand[k]))||
-      request.demand.voiceReplies>request.demand.messages||!WALLET_METERS.some(k=>request.demand[k]>0)||
-      (request.channel==='inapp'&&(request.demand.messages!==0||request.demand.voiceReplies!==0)))throw Error('WALLET_REQUEST_INVALID');
+      request.demand.voiceReplies>request.demand.messages||!WALLET_METERS.some(k=>request.demand[k]>0))throw Error('WALLET_REQUEST_INVALID');
     const scope={...request.scope};
     const operationId=hash([1,scope.walletId,scope.actorRef,scope.appId,request.idempotencyKey]);
     const fingerprint=hash([request.requestFingerprint,request.correlationId,request.channel,...WALLET_METERS.map(m=>request.demand[m])]);
@@ -87,7 +87,7 @@ export function createConnectWalletFirestoreStore(db:Firestore,ports:ConnectWall
         throw Error('WALLET_ADMISSION_DENIED');
       const ref=operation(scope,operationId);
       const [previous,w]=await Promise.all([tx.get(ref),tx.get(wallet(scope))]);
-      if(!w.exists||w.data()?.status!=='active'||!Array.isArray(w.data()?.eligibleAppIds)||!w.data()?.eligibleAppIds.includes(scope.appId))throw Error('WALLET_INACTIVE');
+      if(!w.exists||w.data()?.status!=='active'||!uint(w.data()?.expiresAtMs)||w.data()!.expiresAtMs<=nowMs||!Array.isArray(w.data()?.eligibleAppIds)||!w.data()?.eligibleAppIds.includes(scope.appId))throw Error('WALLET_INACTIVE');
       if(previous.exists){
         const stored=loadStored(previous,scope,operationId);
         if(stored.fingerprint!==fingerprint)throw Error('RESERVE_CONFLICT');
@@ -101,7 +101,7 @@ export function createConnectWalletFirestoreStore(db:Firestore,ports:ConnectWall
       const counters=await readCounters(tx,admission.budgetKeys);
       const cost=reserveCostBudget({channel:request.channel,counters,requiredKeys:admission.budgetKeys,estimate:admission.estimate,allowPositiveCost:ports.allowPositiveCost===true});
       const allocated=new Set(allocations.map(a=>a.lotId));
-      const expiresAtMs=Math.min(admission.validUntilMs,nowMs+maxHoldMs,...lots.filter(l=>allocated.has(l.id)).map(l=>l.expiresAtMs));
+      const expiresAtMs=Math.min(admission.validUntilMs,w.data()!.expiresAtMs,nowMs+maxHoldMs,...lots.filter(l=>allocated.has(l.id)).map(l=>l.expiresAtMs));
       if(!uint(expiresAtMs)||expiresAtMs<=nowMs)throw Error('WALLET_HOLD_EXPIRED');
       const reservation:Reservation={operationId,walletId:scope.walletId,appId:scope.appId,correlationId:request.correlationId,expiresAtMs,demand:{...request.demand},allocations,phase:'RESERVED',revision:0,receipts:{}};
       const stored:Stored={schemaVersion:1,scope,fingerprint,channel:request.channel,policyVersion:admission.policyVersion,reservation,holds:cost.holds,costState:'pending'};
@@ -123,8 +123,9 @@ export function createConnectWalletFirestoreStore(db:Firestore,ports:ConnectWall
       const lots=await readOperationLots(tx,scope,stored.reservation);
       if(command.kind==='dispatch'){
         const w=await tx.get(wallet(scope));
-        if(!w.exists||w.data()?.status!=='active'||!w.data()?.eligibleAppIds?.includes(scope.appId)||
+        if(!w.exists||w.data()?.status!=='active'||!uint(w.data()?.expiresAtMs)||w.data()!.expiresAtMs<=nowMs||!Array.isArray(w.data()?.eligibleAppIds)||!w.data()?.eligibleAppIds.includes(scope.appId)||
           lots.some(l=>l.revoked||l.startsAtMs>nowMs||l.expiresAtMs<=nowMs||!l.eligibleAppIds.includes(scope.appId)))throw Error('WALLET_DISPATCH_REVOKED');
+        if(ports.allowPositiveCost!==true&&stored.holds.some(h=>h.ceiling>0))throw Error('BUDGET_POSITIVE_COST_DISABLED');
         const counters=await readCounters(tx,stored.holds.map(h=>h.key));
         // Keep technical holds until separately authenticated cost evidence.
         settleCostBudget({counters,holds:stored.holds,outcome:{known:false}});
