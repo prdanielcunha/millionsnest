@@ -1,11 +1,12 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {RefreshCw,ShieldCheck,AlertTriangle} from 'lucide-react';
+import {ConnectSandboxCheckoutPanel} from './ConnectSandboxCheckoutPanel.js';
 
 const api='/api/admin/commercial/catalogs/connect/draft';
 type User={uid:string;getIdToken:(forceRefresh?:boolean)=>Promise<string>};
 type Draft={
  revision:number;stagedAtMs:number;commercialActivationAllowed:false;rateEvidenceVerified:false;
- candidate:{catalog:{version:string;offers:{id:string;active:boolean;priceInCents:number;grants:{messages:number;voiceReplies:number;sttSeconds:number;images:number;pdfPages:number}}[]};offers:{packageId:string;reportLimit:number}[]};
+ candidate:{catalog:{version:string;offers:{id:string;active:boolean;priceInCents:number;grants:{messages:number;voiceReplies:number;sttSeconds:number;images:number;pdfPages:number}}[]};offers:{packageId:string;reportLimit:number;modes?:string[]}[]};
  review:{passesEconomicReview:boolean;evaluations:{packageId:string;mode:string;passes:boolean;stressWarning:boolean;normal:{contributionMicroBrl:number};conservative:{contributionMicroBrl:number};stress:{contributionMicroBrl:number}}[]};
 };
 const money=(n:number,scale=100)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n/scale);
@@ -69,6 +70,7 @@ export function ConnectCatalogDraftPanel({user}:{user:User;key?:string}){
   {draft&&<>
    <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="text-slate-300">Revisão {draft.revision} · {draft.candidate.catalog.version}</span><span className="rounded-full border border-white/10 px-3 py-1 text-slate-200">{draft.review.passesEconomicReview?'Avaliação favorável (estimada)':'Revisão necessária'}</span></div>
    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{draft.candidate.catalog.offers.map(o=><article key={o.id} className="min-w-0 space-y-3 rounded-xl border border-white/10 bg-[#0B0F19] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="break-all font-semibold text-white">{names[o.id]||o.id}</h3><span className="text-xs text-slate-400">{o.active?'No rascunho':'Inativo'}</span></div><p className="text-2xl font-semibold tabular-nums text-white">{money(o.priceInCents)}</p><dl className="grid grid-cols-2 gap-2 text-sm text-slate-400">{[['Respostas',o.grants.messages],['Voz',o.grants.voiceReplies],['Transcrição (min)',o.grants.sttSeconds/60],['Fotos',o.grants.images],['Páginas PDF',o.grants.pdfPages],['Relatórios',draft.candidate.offers.find(x=>x.packageId===o.id)?.reportLimit??'—']].map(([label,value])=><div key={label} className="min-w-0"><dt>{label}</dt><dd className="font-medium tabular-nums text-white">{value}</dd></div>)}</dl></article>)}</div>
+   <ConnectSandboxCheckoutPanel key={user.uid+':'+draft.revision} user={user} revision={draft.revision} offers={draft.candidate.catalog.offers.filter(o=>o.active&&draft.candidate.offers.some(r=>r.packageId===o.id&&r.modes?.includes('separate')))}/>
    <div className="space-y-2"><h3 className="font-semibold text-white">Contribuição estimada por cobrança</h3>{draft.review.evaluations.map(e=><article key={e.packageId+':'+e.mode} className="space-y-2 rounded-xl border border-white/10 p-3"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><strong className="text-white">{names[e.packageId]||e.packageId} · {e.mode==='consolidated'?'Consolidada':'Separada'}</strong><span className="text-slate-300">{e.passes?'Critério econômico atendido':'Critério não atendido'}</span></div><dl className="grid grid-cols-3 gap-2 text-sm text-slate-400">{[['Normal',e.normal.contributionMicroBrl],['Conservador',e.conservative.contributionMicroBrl],['Estresse',e.stress.contributionMicroBrl]].map(([label,value])=><div key={label}><dt>{label}</dt><dd className="font-medium tabular-nums text-white">{money(Number(value),1e6)}</dd></div>)}</dl>{e.stressWarning&&<p className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={14} aria-hidden="true"/>Margem de estresse abaixo da meta.</p>}</article>)}</div>
   </>}
  </section>;
