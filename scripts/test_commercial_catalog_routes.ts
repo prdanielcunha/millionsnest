@@ -30,7 +30,7 @@ const sandboxPort:SandboxCheckoutPort={
  },
 };
 registerConnectCatalogDraftRoutes(app,{enabled:()=>draftEnabled,getDb:()=>db,verify:async token=>{
-  if(!['founder','tenant','legacy','anonymous'].includes(token))throw Error('invalid token');
+  if(!['founder','tenant','legacy','anonymous','other-founder'].includes(token))throw Error('invalid token');
   return {uid:token,firebase:{sign_in_provider:token==='anonymous'?'anonymous':'google.com'}};
 },canManage:isCanonicalGlobalRole,now:()=>1000,sandboxPort:()=>sandboxEnabled?sandboxPort:null});
 const server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));const address=server.address();assert(address&&typeof address!=='string');
