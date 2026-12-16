@@ -1,3 +1,4 @@
+import { buildConnectUsageHistory } from './connectUsageHistory.ts';
 import { buildConnectUsageSnapshot, type UsageScope } from './connectUsageSnapshot.ts';
 import type { AccountedLot } from './connectWalletAccounting.ts';
 
@@ -33,12 +34,14 @@ const positive=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeIntege
  * database schema or fallback identity. No data reads until token verified.
  * Does not implement the mandatory canonical read port or grant permission.
  */
-export async function handleConnectUsageRead(req:RequestLike,res:ResponseLike,deps:UsageReadDependencies,mode:'snapshot'|'scope'='snapshot'):Promise<unknown>{
+export async function handleConnectUsageRead(req:RequestLike,res:ResponseLike,deps:UsageReadDependencies,mode:'snapshot'|'scope'|'history'='snapshot'):Promise<unknown>{
   for(const [k,v] of [['Cache-Control','no-store, private'],['Pragma','no-cache'],['Expires','0'],['Surrogate-Control','no-store']])res.setHeader(k,v);
   const error=(status:number,code:string)=>res.status(status).json({success:false,code});
   const auth=req.headers.authorization;
   if(typeof auth!=='string'||auth.length>16384||!/^Bearer [^\s]+$/i.test(auth))return error(401,'UNAUTHORIZED');
-  const selection=parseSelection(req.body);
+  const page=mode==='history'&&record(req.body)?req.body:null;
+  if(mode==='history'&&(!page||Object.keys(page).length!==3||!Object.hasOwn(page,'selection')||!Object.hasOwn(page,'cursor')||!Object.hasOwn(page,'limit')||typeof page.limit!=='number'||!Number.isSafeInteger(page.limit)||page.limit<1||page.limit>20||(page.cursor!==null&&(typeof page.cursor!=='string'||!/^[A-Za-z0-9_-]{1,350}$/.test(page.cursor)))))return error(400,'INVALID_USAGE_HISTORY_PAGE');
+  const selection=parseSelection(mode==='history'?page?.selection:req.body);
   if(!selection)return error(400,'INVALID_USAGE_SELECTION');
   let uid:string;let authTimeSeconds:number|undefined;
   try{const verified=await deps.verifyIdToken(auth.slice(7));uid=verified.uid;authTimeSeconds=verified.auth_time;if(typeof uid!=='string'||!uid.trim()||uid.length>256)throw Error('identity');}
@@ -54,6 +57,11 @@ export async function handleConnectUsageRead(req:RequestLike,res:ResponseLike,de
     const snapshot=buildConnectUsageSnapshot({scope:read.scope,lots:read.lots,complete:read.complete,nowMs,
       validUntilMs:Math.min(read.validUntilMs,nowMs+deps.maxSnapshotAgeMs),maxLots:deps.maxLots});
     if(finishedMs>=snapshot.validUntilMs)throw Error('expired');
+    if(mode==='history'&&page){
+      const history=buildConnectUsageHistory({scope:read.scope,lots:read.lots,complete:read.complete,nowMs,validUntilMs:snapshot.validUntilMs,maxLots:deps.maxLots,limit:page.limit as number,cursor:page.cursor as string|null});
+      if(deps.now()>=history.validUntilMs)return error(503,'USAGE_UNAVAILABLE');
+      return res.status(200).json({success:true,history});
+    }
     if(mode==='scope')return res.status(200).json({success:true,selection,scope:snapshot.scope,validUntilMs:snapshot.validUntilMs});
     return res.status(200).json({success:true,snapshot});
   }catch{return error(503,'USAGE_UNAVAILABLE');}

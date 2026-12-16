@@ -7627,8 +7627,9 @@ async function autoRepairSingleOrganizationUser(uid: string) {
 
   // Read-only organization pilot; off unless explicitly enabled after homologation.
   // Does not alter any existing billing, login, checkout, or WhatsApp routes.
-  app.post(['/api/ecosystem/connect/usage','/api/ecosystem/connect/usage-scope'], express.json({ limit: '4kb' }), async (req, res) => {
+  app.post(['/api/ecosystem/connect/usage','/api/ecosystem/connect/usage-scope','/api/ecosystem/connect/usage-history'], express.json({ limit: '4kb' }), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, private');
+    if(req.path==='/api/ecosystem/connect/usage-history'&&process.env.CONNECT_USAGE_HISTORY_READ_ENABLED!=='true')return res.status(404).json({success:false,code:'USAGE_NOT_ENABLED'});
     const allowOrganization=process.env.CONNECT_ORGANIZATION_USAGE_READ_ENABLED==='true';
     const allowNestBalance=process.env.CONNECT_NESTBALANCE_USAGE_READ_ENABLED==='true';
     if (!allowOrganization&&!allowNestBalance) {
@@ -7642,7 +7643,7 @@ async function autoRepairSingleOrganizationUser(uid: string) {
       now: () => Date.now(),
       maxLots: 100,
       maxSnapshotAgeMs: 30_000,
-    },req.path==='/api/ecosystem/connect/usage-scope'?'scope':'snapshot');
+    },req.path==='/api/ecosystem/connect/usage-scope'?'scope':req.path==='/api/ecosystem/connect/usage-history'?'history':'snapshot');
   });
 
   app.post('/api/ecosystem/connect/channel-grants', express.json({ limit: '8kb' }), async (req, res) => {
