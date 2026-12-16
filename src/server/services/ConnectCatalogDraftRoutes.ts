@@ -1,5 +1,6 @@
 import express, { type Express, type Request, type Response } from 'express';
 import type { Firestore } from 'firebase-admin/firestore';
+import { buildApprovedConnectPlanningDraft } from './connectApprovedDraft.ts';
 import { createConnectCatalogDraftStore } from './connectCatalogDraftStore.ts';
 
 type Dependencies={
@@ -67,6 +68,19 @@ export function registerConnectCatalogDraftRoutes(app:Express,deps:Dependencies)
       });
       res.set('Cache-Control','no-store');
       return res.json({draft,commercialActivationAllowed:false});
+    }catch(e){return respond(res,e);}
+  });
+  app.post(rootPath+'/initialize',express.json({limit:'1kb'}),async(req,res)=>{
+    try{
+      const {db,uid}=await authorize(req);
+      if(!req.is('application/json'))throw new RouteError(415,'CONNECT_DRAFT_CONTENT_TYPE');
+      if(!record(req.body)||Object.keys(req.body).length!==0)throw new RouteError(400,'CONNECT_DRAFT_INVALID');
+      const stage=createConnectCatalogDraftStore(db,{enabled:deps.enabled(),now:deps.now,canManage:deps.canManage});
+      // Exact CAS: only initialize an empty catalog. Never replace an existing
+      // revision or renew old planning assumptions without an explicit review.
+      const result=await stage({actorUid:uid,expectedPreviousRevision:0,candidate:buildApprovedConnectPlanningDraft(deps.now())});
+      res.set('Cache-Control','no-store');
+      return res.status(201).json(result);
     }catch(e){return respond(res,e);}
   });
   app.put(rootPath,express.json({limit:'64kb'}),async(req,res)=>{
