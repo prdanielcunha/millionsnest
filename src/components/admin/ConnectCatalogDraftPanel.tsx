@@ -12,7 +12,7 @@ const money=(n:number,scale=100)=>new Intl.NumberFormat('pt-BR',{style:'currency
 const names:Record<string,string>={mini:'Mini',essential:'Essencial',plus:'Plus',pro:'Pro'};
 const button='rounded-lg border border-white/15 px-3 py-2 text-sm font-medium text-white disabled:opacity-40';
 
-export function ConnectCatalogDraftPanel({user}:{user:User}){
+export function ConnectCatalogDraftPanel({user}:{user:User;key?:string}){
  // Component is keyed by verified user UID by its parent. Abort and sequence
  // checks keep a previous request from replacing a fresher authorized snapshot.
  const [draft,setDraft]=useState<Draft|null>(null),[busy,setBusy]=useState(false),[unavailable,setUnavailable]=useState(false),[error,setError]=useState('');
