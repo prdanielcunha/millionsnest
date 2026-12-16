@@ -2,7 +2,7 @@
  * All changes must be applied atomically with reservation/event receipts.
  * Retired units cannot become spendable again after expiration or revocation.
  */
-import { WALLET_METERS, type Lot, type Amounts, type Allocation } from './connectWalletAllocation.ts';
+import { WALLET_METERS, amountMeters, meterValue, validAmounts, zeroAmounts, type Lot, type Amounts, type Allocation } from './connectWalletAllocation.ts';
 import type { Movement } from './connectReservationLifecycle.ts';
 export type AccountedLot = Lot & Readonly<{
   granted: Readonly<Amounts>; reserved: Readonly<Amounts>;
@@ -10,22 +10,20 @@ export type AccountedLot = Lot & Readonly<{
 }>;
 const valid = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
 const id = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(s);
-const zero = (): Amounts => ({messages:0,voiceReplies:0,sttSeconds:0,images:0,pdfPages:0});
 function fail(code: string): never { throw new Error(code); }
 function sum(a: number,b: number) { const n=a+b; if (!valid(n)) fail('LOT_OVERFLOW'); return n; }
 function counts(a: unknown): asserts a is Amounts {
-  if (!a || typeof a !== 'object' || Array.isArray(a) || Object.keys(a).length !== WALLET_METERS.length ||
-      WALLET_METERS.some(m=>!Object.hasOwn(a,m) || !valid((a as Amounts)[m]))) fail('LOT_INVALID_COUNTS');
+  if (!validAmounts(a)) fail('LOT_INVALID_COUNTS');
 }
 export function assertLotConservation(lot: AccountedLot): void {
   if (!lot || !id(lot.id) || !id(lot.walletId) || typeof lot.revoked !== 'boolean' ||
       !valid(lot.startsAtMs) || !valid(lot.expiresAtMs) || lot.startsAtMs >= lot.expiresAtMs ||
       !['recurring','trial','extra'].includes(lot.kind) || !Array.isArray(lot.eligibleAppIds) ||
       !lot.eligibleAppIds.length || !lot.eligibleAppIds.every(id)) fail('LOT_INVALID');
-  for (const a of [lot.granted,lot.available,lot.reserved,lot.consumed,lot.retired]) counts(a);
+  for (const a of [lot.granted,lot.available,lot.reserved,lot.consumed,lot.retired]) {counts(a);if(Object.hasOwn(a,'reports')!==Object.hasOwn(lot.granted,'reports'))fail('LOT_INVALID_COUNTS');}
   for (const m of WALLET_METERS) {
-    const total=sum(sum(lot.available[m],lot.reserved[m]),sum(lot.consumed[m],lot.retired[m]));
-    if (total!==lot.granted[m] || (lot.revoked && lot.available[m]!==0)) fail('LOT_CONSERVATION');
+    const total=sum(sum(meterValue(lot.available,m),meterValue(lot.reserved,m)),sum(meterValue(lot.consumed,m),meterValue(lot.retired,m)));
+    if (total!==meterValue(lot.granted,m) || (lot.revoked && meterValue(lot.available,m)!==0)) fail('LOT_CONSERVATION');
   }
 }
 /** Scope/eligibility is a separate server decision. This validates the lot boundary only. */
@@ -34,8 +32,8 @@ export function retireUnavailable(lot: AccountedLot, nowMs: number, revoke = fal
   if (!valid(nowMs) || typeof revoke !== 'boolean') fail('LOT_INVALID_TIME');
   if (!revoke && !lot.revoked && nowMs < lot.expiresAtMs) return lot;
   const retired={...lot.retired};
-  for (const m of WALLET_METERS) retired[m]=sum(retired[m],lot.available[m]);
-  const next={...lot,revoked:lot.revoked||revoke,available:zero(),retired};
+  for (const m of amountMeters(lot.granted)) retired[m]=sum(meterValue(retired,m),meterValue(lot.available,m));
+  const next={...lot,revoked:lot.revoked||revoke,available:zeroAmounts(lot.granted),retired};
   assertLotConservation(next); return next;
 }
 function batch<T extends Allocation>(input: readonly AccountedLot[],walletId:string,items:readonly T[],nowMs:number,
@@ -61,17 +59,17 @@ export function reserveLotUnits(input: readonly AccountedLot[], walletId:string,
   return batch(input,walletId,allocations,nowMs,(lot,a)=>{
     if (lot.revoked || nowMs < lot.startsAtMs || nowMs >= lot.expiresAtMs || !lot.eligibleAppIds.includes(appId)) fail('LOT_NOT_ELIGIBLE');
     const m=a.meter;
-    if (lot.available[m]<a.quantity) fail('LOT_INSUFFICIENT');
-    return {...lot,available:{...lot.available,[m]:lot.available[m]-a.quantity},reserved:{...lot.reserved,[m]:sum(lot.reserved[m],a.quantity)}};
+    if (meterValue(lot.available,m)<a.quantity) fail('LOT_INSUFFICIENT');
+    return {...lot,available:{...lot.available,[m]:meterValue(lot.available,m)-a.quantity},reserved:{...lot.reserved,[m]:sum(meterValue(lot.reserved,m),a.quantity)}};
   });
 }
 /** Only call with movements from transitionReservation, once per accepted event. */
 export function settleLotUnits(input: readonly AccountedLot[],walletId:string,movements:readonly Movement[],nowMs:number) {
   return batch(input,walletId,movements,nowMs,(lot,a)=>{
     const m=a.meter;
-    if (!valid(a.consumed) || !valid(a.released) || sum(a.consumed,a.released)!==a.quantity || lot.reserved[m]<a.quantity) fail('LOT_INVALID_SETTLEMENT');
+    if (!valid(a.consumed) || !valid(a.released) || sum(a.consumed,a.released)!==a.quantity || meterValue(lot.reserved,m)<a.quantity) fail('LOT_INVALID_SETTLEMENT');
     const retire=lot.revoked || nowMs>=lot.expiresAtMs;
-    return {...lot,reserved:{...lot.reserved,[m]:lot.reserved[m]-a.quantity},consumed:{...lot.consumed,[m]:sum(lot.consumed[m],a.consumed)},
-      available:{...lot.available,[m]:sum(lot.available[m],retire?0:a.released)},retired:{...lot.retired,[m]:sum(lot.retired[m],retire?a.released:0)}};
+    return {...lot,reserved:{...lot.reserved,[m]:meterValue(lot.reserved,m)-a.quantity},consumed:{...lot.consumed,[m]:sum(meterValue(lot.consumed,m),a.consumed)},
+      available:{...lot.available,[m]:sum(meterValue(lot.available,m),retire?0:a.released)},retired:{...lot.retired,[m]:sum(meterValue(lot.retired,m),retire?a.released:0)}};
   });
 }
