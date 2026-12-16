@@ -3,6 +3,8 @@ import Stripe from 'stripe';
 import type {Firestore,Transaction} from 'firebase-admin/firestore';
 import {calculateConnectPackageQuote,type ConnectQuoteCatalog} from './connectPackageQuote.ts';
 import {reviewConnectCatalogEconomics} from './connectPackageEconomics.ts';
+import {validAmounts,amountFingerprint,zeroAmounts,type Amounts} from './connectWalletAllocation.ts';
+import {assertLotConservation,type AccountedLot} from './connectWalletAccounting.ts';
 
 type Quote=ReturnType<typeof calculateConnectPackageQuote>;
 type Session={id:string;livemode:boolean;mode:string|null;currency:string|null;amount_total:number|null;payment_status:string;status:string|null;url:string|null;client_reference_id:string|null;metadata:Record<string,string>|null};
@@ -137,5 +139,59 @@ export function createConnectSandboxCheckout(db:Firestore,opts:{enabled:boolean;
    if(fresh.fingerprint!==o.fingerprint||fresh.providerSessionId!==o.providerSessionId)fail('CONNECT_SANDBOX_CONFLICT');});
   return result;
  }
- return {create,status};
+ /**
+  * Explicit, idempotent fulfillment into the order's isolated sandbox lot.
+  * A verified Stripe test payment is required on every call. Never write the
+  * canonical wallet, grants, issuance approvals or subscriptions. No user-
+  * supplied amounts, holder, app, lot ID or provider payment assertions.
+  */
+ async function fulfill(uid:string,orderId:string){
+  if(!opts.enabled)fail('CONNECT_SANDBOX_DISABLED');
+  if(!/^[a-f0-9]{64}$/.test(orderId))fail('CONNECT_SANDBOX_NOT_FOUND');
+  const ref=orders.doc(orderId),receiptRef=ref.collection('sandboxFulfillment').doc('receipt'),lotRef=ref.collection('sandboxFulfillment').doc('lot');
+  const order=await db.runTransaction(async tx=>{await authorize(tx,uid);return load((await tx.get(ref)).data(),uid,orderId);});
+  if(!order.providerSessionId||!sessionId(order.providerSessionId))fail('CONNECT_SANDBOX_NOT_FOUND');
+  const result=verifiedSession(order,await opts.port.retrieve(order.providerSessionId));
+  if(result.status!=='test_paid')fail('CONNECT_SANDBOX_UNPAID');
+  const grants:Amounts={...order.quote.grants,reports:order.reportUnits};
+  if(!validAmounts(grants)||grants.messages<1||grants.voiceReplies>grants.messages)fail('CONNECT_SANDBOX_INVALID');
+  const fingerprint=hash([1,orderId,order.providerSessionId,order.fingerprint,order.quote.catalogRevision,order.quote.totalInCents,...amountFingerprint(grants)]);
+  return db.runTransaction(async tx=>{
+   await authorize(tx,uid);
+   const [freshSnap,receiptSnap,lotSnap]=await Promise.all([tx.get(ref),tx.get(receiptRef),tx.get(lotRef)]);
+   const fresh=load(freshSnap.data(),uid,orderId);
+   if(fresh.fingerprint!==order.fingerprint||fresh.providerSessionId!==order.providerSessionId||
+      fresh.quote.totalInCents!==order.quote.totalInCents||fresh.quote.catalogRevision!==order.quote.catalogRevision||
+      !validAmounts({...fresh.quote.grants,reports:fresh.reportUnits})||
+      hash(amountFingerprint({...fresh.quote.grants,reports:fresh.reportUnits}))!==hash(amountFingerprint(grants)))
+     fail('CONNECT_SANDBOX_CONFLICT');
+   let lot:AccountedLot;
+   let created=false;
+   if(receiptSnap.exists||lotSnap.exists){
+    const receipt=receiptSnap.data(),stored=lotSnap.data() as AccountedLot;
+    if(!receiptSnap.exists||!lotSnap.exists||receipt?.schemaVersion!==1||receipt?.mode!=='sandbox'||
+       receipt?.fingerprint!==fingerprint||receipt?.orderId!==orderId||receipt?.sessionId!==order.providerSessionId)
+      fail('CONNECT_SANDBOX_CONFLICT');
+    assertLotConservation(stored);
+    if(stored.id!==orderId||stored.walletId!==orderId||!Object.hasOwn(stored.granted,'reports')||
+       hash(amountFingerprint(stored.granted))!==hash(amountFingerprint(grants)))fail('CONNECT_SANDBOX_CONFLICT');
+    lot=stored;
+   }else{
+    const now=opts.now();
+    if(!uint(now)||!uint(now+86400000))fail('CONNECT_SANDBOX_INVALID');
+    // A short-lived synthetic lot in the sandbox order only; never spendable
+    // by the canonical commercial wallet resolver.
+    lot={id:orderId,walletId:orderId,eligibleAppIds:['sandbox'],kind:'extra',
+     startsAtMs:now,expiresAtMs:now+86400000,granted:{...grants},available:{...grants},
+     reserved:zeroAmounts(grants),consumed:zeroAmounts(grants),retired:zeroAmounts(grants),revoked:false};
+    assertLotConservation(lot);
+    tx.create(lotRef,lot);
+    tx.create(receiptRef,{schemaVersion:1,mode:'sandbox',orderId,sessionId:order.providerSessionId,fingerprint,issuedAtMs:now});
+    created=true;
+   }
+   return {...result,fulfillment:{created,grants:lot.granted,available:lot.available,expiresAtMs:lot.expiresAtMs},
+    realCreditsIssued:false as const,commercialActivationAllowed:false as const};
+  });
+ }
+ return {create,status,fulfill};
 }
