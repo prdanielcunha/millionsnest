@@ -2,7 +2,10 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 
 type User={uid:string;getIdToken:(forceRefresh?:boolean)=>Promise<string>};
 type Offer={id:string;priceInCents:number;active:boolean};
-type Result={orderId:string;sessionId:string;status:'pending'|'test_paid'|'expired';checkoutUrl:string|null;totalInCents:number;reportUnits:number;sandbox:true;realCreditsIssued:false;commercialActivationAllowed:false};
+const meterNames={messages:'Mensagens',voiceReplies:'Respostas em áudio',sttSeconds:'Transcrição (segundos)',images:'Fotos',pdfPages:'Páginas PDF',reports:'Relatórios'} as const;
+type Meter=keyof typeof meterNames;
+type Fulfillment={created:boolean;grants:Record<Meter,number>;available:Record<Meter,number>;expiresAtMs:number};
+type Result={orderId:string;sessionId:string;status:'pending'|'test_paid'|'expired';checkoutUrl:string|null;totalInCents:number;reportUnits:number;sandbox:true;realCreditsIssued:false;commercialActivationAllowed:false;fulfillment?:Fulfillment};
 const api='/api/admin/commercial/catalogs/connect/sandbox-orders';
 const money=(n:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n/100);
 const labels:Record<string,string>={essential:'Essencial',plus:'Plus',pro:'Pro'};
@@ -17,6 +20,13 @@ function parseResult(x:any):Result{
   if(x.status!=='pending'||url.protocol!=='https:'||url.hostname!=='checkout.stripe.com'||url.port||url.username||url.password||!url.pathname.includes(x.sessionId))
    throw Error('Endereço de checkout de teste inválido.');
  }
+ if(Object.hasOwn(x,'fulfillment')){
+  const f=x.fulfillment;
+  if(x.status!=='test_paid'||!f||typeof f.created!=='boolean'||!Number.isSafeInteger(f.expiresAtMs)||f.expiresAtMs<1||
+    !f.grants||!f.available||Object.keys(f.grants).length!==6||Object.keys(f.available).length!==6||
+    !Object.keys(meterNames).every(k=>Number.isSafeInteger(f.grants[k])&&f.grants[k]>=0&&Number.isSafeInteger(f.available[k])&&f.available[k]>=0&&f.available[k]<=f.grants[k])||
+    f.grants.reports!==x.reportUnits)throw Error('Créditos de teste inválidos.');
+ }
  return x as Result;
 }
 export function ConnectSandboxCheckoutPanel({user,revision,offers}:{user:User;revision:number;offers:Offer[];key?:string}){
@@ -26,13 +36,13 @@ export function ConnectSandboxCheckoutPanel({user,revision,offers}:{user:User;re
  const pending=useRef<AbortController|null>(null),sequence=useRef(0);
  const attempt=useRef<{cart:string;requestId:string}|null>(null);
  const selected=offers.find(o=>o.active&&o.id===choice);
- const request=useCallback(async(orderId:string|null,body?:unknown)=>{
+ const request=useCallback(async(orderId:string|null,body?:unknown,fulfill=false)=>{
   const seq=++sequence.current;pending.current?.abort();const controller=new AbortController();pending.current=controller;
   setBusy(true);setError('');setDisabled(false);
   try{
    const token=await user.getIdToken();
    if(controller.signal.aborted||seq!==sequence.current)return;
-   const response=await fetch(api+(orderId?'/'+orderId:''),{method:body?'POST':'GET',cache:'no-store',redirect:'error',signal:controller.signal,
+   const response=await fetch(api+(orderId?'/'+orderId:'')+(fulfill?'/fulfill':''),{method:body?'POST':'GET',cache:'no-store',redirect:'error',signal:controller.signal,
     headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
    if(controller.signal.aborted||seq!==sequence.current)return;
    const payload=await response.json().catch(()=>null);
@@ -80,8 +90,14 @@ export function ConnectSandboxCheckoutPanel({user,revision,offers}:{user:User;re
     <p className="text-lg font-semibold text-white">{money(result.totalInCents)}</p>
     <div className="flex flex-wrap gap-2">{result.checkoutUrl&&<a className={btn} href={result.checkoutUrl}>Abrir checkout de teste</a>}
       <button type="button" className={btn} disabled={busy} onClick={()=>void request(result.orderId)}>Verificar pagamento</button>
+      {result.status==='test_paid'&&!result.fulfillment&&<button type="button" className={btn} disabled={busy} onClick={()=>void request(result.orderId,{},true)}>Emitir créditos de teste</button>}
       <button type="button" className={btn} disabled={busy} onClick={()=>{setResult(null);setError('');attempt.current=null;}}>Novo teste</button>
     </div>
+    {result.fulfillment&&<div className="space-y-2 rounded-xl border border-white/10 p-3">
+     <p role="status" className="text-sm font-semibold text-emerald-300">{result.fulfillment.created?'Créditos de teste emitidos.':'Emissão anterior confirmada, sem duplicar créditos.'}</p>
+     <dl className="grid grid-cols-2 gap-2 text-sm text-slate-300">{(Object.keys(meterNames) as Meter[]).map(k=><div key={k}><dt>{meterNames[k]}</dt><dd className="font-semibold text-white">{result.fulfillment!.available[k]} / {result.fulfillment!.grants[k]}</dd></div>)}</dl>
+     <p className="text-xs text-slate-400">Carteira exclusiva deste pedido de teste. Não altera nenhum cliente.</p>
+    </div>}
     <p className="text-xs text-slate-400">Sem emissão de créditos reais ou ativação comercial.</p>
   </div>}
  </section>;

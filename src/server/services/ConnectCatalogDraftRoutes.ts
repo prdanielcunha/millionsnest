@@ -45,7 +45,7 @@ export function registerConnectCatalogDraftRoutes(app:Express,deps:Dependencies)
     if(code==='CONNECT_SANDBOX_DISABLED')return res.status(404).json({code});
     if(code==='CONNECT_SANDBOX_DENIED')return res.status(403).json({code});
     if(code==='CONNECT_SANDBOX_NOT_FOUND')return res.status(404).json({code});
-    if(['CONNECT_SANDBOX_CONFLICT','CONNECT_SANDBOX_STALE','CONNECT_SANDBOX_EXPIRED','CONNECT_SANDBOX_MARGIN'].includes(code))return res.status(409).json({code});
+    if(['CONNECT_SANDBOX_CONFLICT','CONNECT_SANDBOX_STALE','CONNECT_SANDBOX_EXPIRED','CONNECT_SANDBOX_MARGIN','CONNECT_SANDBOX_UNPAID'].includes(code))return res.status(409).json({code});
     if(['CONNECT_SANDBOX_INVALID','CONNECT_SANDBOX_PACKAGE_UNAVAILABLE','CONNECT_QUOTE_INVALID','CONNECT_QUOTE_LIMIT','CONNECT_PACKAGE_UNAVAILABLE'].includes(code))return res.status(400).json({code});
     if(code==='CONNECT_DRAFT_DENIED')return res.status(403).json({code});
     if(code==='CONNECT_DRAFT_DISABLED')return res.status(404).json({code});
@@ -113,6 +113,16 @@ export function registerConnectCatalogDraftRoutes(app:Express,deps:Dependencies)
       const result=await service.status(uid,req.params.orderId);
       res.set('Cache-Control','no-store');
       return res.json(result);
+    }catch(e){return respond(res,e);}
+  });
+  app.post(sandboxPath+'/:orderId/fulfill',express.json({limit:'1kb'}),async(req,res)=>{
+    try{
+      const {uid,service}=await sandbox(req);
+      if(!req.is('application/json'))throw new RouteError(415,'CONNECT_DRAFT_CONTENT_TYPE');
+      if(!record(req.body)||Object.keys(req.body).length!==0)throw new RouteError(400,'CONNECT_SANDBOX_INVALID');
+      const result=await service.fulfill(uid,req.params.orderId);
+      res.set('Cache-Control','no-store');
+      return res.status(result.fulfillment.created?201:200).json(result);
     }catch(e){return respond(res,e);}
   });
   app.put(rootPath,express.json({limit:'64kb'}),async(req,res)=>{

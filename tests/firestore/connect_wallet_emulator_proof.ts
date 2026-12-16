@@ -2,6 +2,8 @@
  * No provider, Stripe, cloud credential or real account is permitted.
  */
 import assert from 'node:assert/strict';
+import { createConnectSandboxCheckout,type SandboxCheckoutPort } from '../../src/server/services/connectSandboxCheckout.ts';
+import { buildApprovedConnectPlanningDraft } from '../../src/server/services/connectApprovedDraft.ts';
 import { createConnectCatalogDraftStore } from '../../src/server/services/connectCatalogDraftStore.ts';
 import { createHash } from 'node:crypto';
 import { createConnectPreparedWalletPorts, preparedOperationId, connectOperationEvidenceKey, connectOperationEvidenceFingerprint, CONNECT_PREPARED_TASK_ROOT, CONNECT_EVIDENCE_ROOT, CONNECT_POLICY_ROOT } from '../../src/server/services/connectPreparedWalletAuthority.ts';
@@ -619,6 +621,37 @@ try {
     await assertFails(setDoc(doc(draftClient,ref.path),{status:'published'}));
   }
   console.log('PASS immutable Connect draft revisions, concurrent staging, economics review and client isolation');
+
+  // Real Firestore emulator transactions, fake Stripe only. Competing paid
+  // fulfillment requests must create exactly one isolated lot and receipt.
+  await db.collection('users').doc(adminUid).update({status:'active'});
+  const approvedDraft=buildApprovedConnectPlanningDraft(300);
+  await stage({actorUid:adminUid,expectedPreviousRevision:2,candidate:{...approvedDraft,expectedRevision:3,catalog:{...approvedDraft.catalog,revision:3}}});
+  let paid=false;
+  const sessions=new Map<string,Awaited<ReturnType<SandboxCheckoutPort['create']>>>();
+  const port:SandboxCheckoutPort={
+    async create(order){
+      const id='cs_test_'+order.orderId;
+      const value={id,livemode:false,mode:'payment',currency:'brl',amount_total:order.quote.totalInCents,payment_status:'unpaid',status:'open',
+        url:'https://checkout.stripe.com/c/pay/'+id,client_reference_id:order.orderId,metadata:{connect_sandbox:'1',order_id:order.orderId,fingerprint:order.fingerprint}};
+      sessions.set(id,value);return value;
+    },
+    async retrieve(id){const value=sessions.get(id);if(!value)throw Error('missing test session');return {...value,status:paid?'complete':'open',payment_status:paid?'paid':'unpaid'};}
+  };
+  const sandbox=createConnectSandboxCheckout(db,{...storeOptions,port});
+  const testOrder=await sandbox.create(adminUid,{requestId:'concurrent-fulfillment',expectedRevision:3,items:[{packageId:'essential',quantity:1}]});
+  await assert.rejects(sandbox.fulfill(adminUid,testOrder.orderId),/SANDBOX_UNPAID/);
+  paid=true;
+  const fulfillment=await Promise.all([sandbox.fulfill(adminUid,testOrder.orderId),sandbox.fulfill(adminUid,testOrder.orderId)]);
+  assert.equal(fulfillment.filter(x=>x.fulfillment.created).length,1);
+  assert.deepEqual(fulfillment[0].fulfillment.grants,{...amount(80,12,900,20,10),reports:8});
+  const syntheticLot=catalogRoot.collection('sandboxOrders').doc(testOrder.orderId).collection('sandboxFulfillment').doc('lot');
+  assertLotConservation((await syntheticLot.get()).data() as AccountedLot);
+  assert.equal((await db.collection(CONNECT_WALLET_ROOT).doc(testOrder.orderId).get()).exists,false);
+  await assertFails(getDoc(doc(draftClient,syntheticLot.path)));
+  await assertFails(setDoc(doc(draftClient,syntheticLot.path),{forged:true}));
+  console.log('PASS Stripe test fulfillment with concurrent requests, six meters and isolated Firestore lot');
+
 
 
 
