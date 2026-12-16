@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { evaluateConnectPackageEconomics, type EconomicsRateCard, type EconomicsScenario } from '../src/server/services/connectPackageEconomics.ts';
-import type { ConnectQuoteOffer } from '../src/server/services/connectPackageQuote.ts';
+import { evaluateConnectPackageEconomics, reviewConnectCatalogEconomics, type EconomicsRateCard, type EconomicsScenario } from '../src/server/services/connectPackageEconomics.ts';
+import type { ConnectQuoteOffer, ConnectQuoteCatalog } from '../src/server/services/connectPackageQuote.ts';
 // Synthetic v1.5 planning assumptions, NOT certified provider rates or live prices.
 // STT 0.02 BRL/min rounds UP to 334 micro-BRL per second.
 const rate: EconomicsRateCard = {revision:'synthetic-v15',validUntilMs:2000,unit:'micro-BRL',costs:{
@@ -67,3 +67,35 @@ check('percentage fees round upward, no floating point money',()=>{
   assert.equal(r.lossMicroBrl,1);
 });
 console.log('Connect package economics synthetic contract: '+checks+'/10 scenarios passed');
+
+const fees = {consolidated:{normal:{paymentBps:469,taxBps:600,lossBps:200,fixedPaymentMicroBrl:0},conservative:{paymentBps:469,taxBps:1550,lossBps:200,fixedPaymentMicroBrl:0}},separate:{normal:{paymentBps:399,taxBps:600,lossBps:200,fixedPaymentMicroBrl:390000},conservative:{paymentBps:399,taxBps:1550,lossBps:200,fixedPaymentMicroBrl:390000}}};
+const catalog: ConnectQuoteCatalog={revision:5,version:'draft-v15',status:'draft',currency:'BRL',offers:[offer,{...offer,id:'mini',priceInCents:500,grants:{messages:40,voiceReplies:5,sttSeconds:300,images:5,pdfPages:3}}]};
+const reviewInput={catalog,expectedRevision:5,expectedRateRevision:rate.revision,fees,nowMs:1000,offers:[
+  {packageId:'essential',reportLimit:8,rateCard:rate,modes:['consolidated','separate'] as const},
+  {packageId:'mini',reportLimit:3,rateCard:{...rate,costs:{...rate.costs,overhead:500000}},modes:['consolidated'] as const},
+]};
+check('all active draft offers and sale modes reviewed',()=>{
+  const r=reviewConnectCatalogEconomics(reviewInput);
+  assert.equal(r.evaluations.length,3);
+  assert.equal(r.passesEconomicReview,true);
+  assert.ok(r.stressWarnings.some(x=>x.packageId==='essential'&&x.mode==='separate'));
+  assert.equal(catalog.status,'draft');
+});
+check('partial review, duplicate and unknown offers rejected',()=>{
+  for(const offers of [reviewInput.offers.slice(0,1),[reviewInput.offers[0],reviewInput.offers[0]],[reviewInput.offers[0],{...reviewInput.offers[1],packageId:'unknown'}]])assert.throws(()=>reviewConnectCatalogEconomics({...reviewInput,offers}),/INCOMPLETE/);
+});
+check('stale catalog and mixed rate revisions rejected',()=>{
+  assert.throws(()=>reviewConnectCatalogEconomics({...reviewInput,expectedRevision:6}),/REVIEW_INVALID/);
+  assert.throws(()=>reviewConnectCatalogEconomics({...reviewInput,expectedRateRevision:'different'}),/RATE_REVISION/);
+});
+check('separate payment without fixed fee rejected',()=>{
+  assert.throws(()=>reviewConnectCatalogEconomics({...reviewInput,fees:{...fees,separate:{...fees.separate,normal:{...fees.separate.normal,fixedPaymentMicroBrl:0}}}}),/INVALID_FEES/);
+});
+check('one failing offer blocks whole review',()=>{
+  const r=reviewConnectCatalogEconomics({...reviewInput,offers:[reviewInput.offers[0],{...reviewInput.offers[1],rateCard:{...rate,costs:{...rate.costs,message:200000}}}]});
+  assert.equal(r.passesEconomicReview,false);
+});
+check('published catalog is never mutated or certified by draft review',()=>{
+  assert.throws(()=>reviewConnectCatalogEconomics({...reviewInput,catalog:{...catalog,status:'published'}}),/REVIEW_INVALID/);
+});
+console.log('Connect economics and draft review: '+checks+'/16 scenarios passed');
