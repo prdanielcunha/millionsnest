@@ -31,6 +31,14 @@ for (const profile of profiles) {
     await go('/');
     await visible(page.getByRole('heading',{name:/Tecnologia que simplifica a gestão/}));
     await visible(page.getByRole('link',{name:/NestTuner/}));
+    if(process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1'){
+      await visible(page.getByText('O que você vai cuidar hoje?',{exact:true}));
+      await visible(page.getByText('Journey / Follow-up',{exact:true}));
+      assert.equal(await page.getByText('NestLocal',{exact:true}).count(),0);
+      const repertoire=page.locator('#produto-musicscale');
+      await repertoire.getByRole('button',{name:'Mover música para baixo'}).first().click();
+      assert.match(await repertoire.locator('article').first().innerText(),/Graça sobre graça/);
+    }
     await checkWidth(); await shot('home');
     await go('/musicscale');
     await visible(page.getByRole('heading',{name:/Organize seu louvor/}));
@@ -39,11 +47,24 @@ for (const profile of profiles) {
     await checkWidth(); await shot('landing');
     const toolkit=page.locator('#music-toolkit');
     await visible(toolkit);
-    await visible(toolkit.getByRole('heading',{name:'Partituras e solos'}));
+    await visible(toolkit.getByText('Partituras e solos',{exact:true}));
     const note=toolkit.locator('output');
     assert.equal(await note.textContent(),'G');
     await toolkit.getByRole('button',{name:'Subir um semitom'}).click();
-    assert.equal(await note.textContent(),'A♭');
+    const raised=await note.textContent();
+    if(process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1') assert.equal(raised,'G♯');
+    else assert.ok(['G♯','A♭'].includes(raised),'one-semitone result');
+    if(process.env.SMOKE_EXPECT_SOURCE_PREVIEWS==='1'){
+      await visible(toolkit.getByRole('button',{name:'Materiais da música'}));
+      assert.ok(await toolkit.locator('[aria-label]').filter({hasText:'G♯'}).count()>0,'rendered chord should transpose');
+      await toolkit.getByRole('button',{name:'Materiais da música'}).click();
+      await visible(toolkit.getByText('Exercício de guitarra.txt',{exact:true}));
+      await toolkit.getByRole('button',{name:'Fechar',exact:true}).click();
+      const tabs=toolkit.locator('details:has(pre)');
+      assert.ok(await tabs.count()>0,'tablature must be available');
+      await tabs.first().locator('summary').click();
+      await visible(tabs.first().locator('pre'));
+    }
     await toolkit.getByRole('button',{name:'Restaurar tom'}).click();
     assert.equal(await note.textContent(),'G');
     await hero.click();await page.waitForURL('**/trial');

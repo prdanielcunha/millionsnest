@@ -35,7 +35,7 @@ export function Home() {
   useEffect(() => {
     if (hash) {
       const target = hash.slice(1);
-      if (['produto','action-os-demo','como-comecar'].includes(target)) setExpanded(true);
+      if (['produto','action-os-demo','como-comecar','principios'].includes(target)) setExpanded(true);
       const timer = window.setTimeout(() => document.getElementById(target)?.scrollIntoView({block:'start'}), 180);
       return () => window.clearTimeout(timer);
     }
@@ -61,12 +61,12 @@ export function Home() {
       <Hero />
       <Suspense fallback={<SectionFallback />}>
         <Ecosystem />
-        <Problem />
-        <Vision />
         <div className="mx-auto max-w-6xl px-5 py-8 sm:px-6">
           <details open={expanded} onToggle={event=>setExpanded(event.currentTarget.open)} className="rounded-2xl border border-white/10 bg-[#0A0C13]">
             <summary className="cursor-pointer px-5 py-5 text-base font-semibold text-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#A99BFF]">{t('landing:editorial_more')}</summary>
             {expanded && <Suspense fallback={<SectionFallback />}>
+              <Problem />
+              <Vision />
               <SocialProof />
               <ActionOsShowcase />
               <Flagship />
