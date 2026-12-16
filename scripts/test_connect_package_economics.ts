@@ -98,4 +98,17 @@ check('one failing offer blocks whole review',()=>{
 check('published catalog is never mutated or certified by draft review',()=>{
   assert.throws(()=>reviewConnectCatalogEconomics({...reviewInput,catalog:{...catalog,status:'published'}}),/REVIEW_INVALID/);
 });
-console.log('Connect economics and draft review: '+checks+'/16 scenarios passed');
+check('four v1.5 candidate paid packages, full consumption and stress warnings',()=>{
+  const plus: ConnectQuoteOffer={id:'plus',active:true,priceInCents:1990,grants:{messages:180,voiceReplies:30,sttSeconds:1800,images:40,pdfPages:20}};
+  const pro: ConnectQuoteOffer={id:'pro',active:true,priceInCents:4990,grants:{messages:480,voiceReplies:80,sttSeconds:4500,images:100,pdfPages:60}};
+  const result=reviewConnectCatalogEconomics({...reviewInput,catalog:{...catalog,offers:[...catalog.offers,plus,pro]},offers:[
+    ...reviewInput.offers,
+    {packageId:'plus',reportLimit:15,rateCard:{...rate,costs:{...rate.costs,overhead:1250000}},modes:['consolidated','separate']},
+    {packageId:'pro',reportLimit:40,rateCard:{...rate,costs:{...rate.costs,overhead:2500000}},modes:['consolidated','separate']},
+  ]});
+  assert.equal(result.evaluations.length,7);
+  assert.equal(result.passesEconomicReview,true);
+  assert.ok(result.stressWarnings.some(x=>x.packageId==='plus'));
+  assert.ok(result.stressWarnings.some(x=>x.packageId==='pro'));
+});
+console.log('Connect economics and draft review: '+checks+'/17 scenarios passed');
