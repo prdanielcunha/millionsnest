@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { CONNECT_WALLET_ROOT } from './connectOrganizationUsageRead.ts';
-import { WALLET_METERS, type Amounts } from './connectWalletAllocation.ts';
+import { WALLET_METERS, validAmounts, amountFingerprint, meterValue, zeroAmounts, type Amounts } from './connectWalletAllocation.ts';
 import { assertLotConservation, type AccountedLot } from './connectWalletAccounting.ts';
 
 export const CONNECT_ISSUANCE_ROOT='connect_commercial_issuance';
@@ -20,7 +20,6 @@ type ApprovedIssuance={
 const id=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const uint=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-const zero=():Amounts=>({messages:0,voiceReplies:0,sttSeconds:0,images:0,pdfPages:0});
 const fail=(code:string):never=>{throw Error(code);};
 const kindMap={verified_payment:'extra',approved_trial:'trial',verified_renewal:'recurring'} as const;
 const supportedApps=new Set(['musicscale','nestfinance','nestlocal','nestjourney','nestlive','nestbalance']);
@@ -45,8 +44,7 @@ function validate(a:ApprovedIssuance,key:string){
      a.eligibleAppIds.some(app=>!supportedApps.has(app))||new Set(a.eligibleAppIds).size!==a.eligibleAppIds.length||
      (a.holderKind==='organization'?a.eligibleAppIds.includes('nestbalance'):a.eligibleAppIds.some(app=>app!=='nestbalance'))||
      !uint(a.startsAtMs)||!uint(a.expiresAtMs)||a.expiresAtMs<=a.startsAtMs||
-     !uint(a.approvalExpiresAtMs)||!a.grants||Object.keys(a.grants).length!==WALLET_METERS.length||
-     WALLET_METERS.some(m=>!Object.hasOwn(a.grants,m)||!uint(a.grants[m]))||
+     !uint(a.approvalExpiresAtMs)||!validAmounts(a.grants)||
      a.grants.messages<1||a.grants.voiceReplies>a.grants.messages)fail('ISSUANCE_APPROVAL_INVALID');
 }
 export function createConnectWalletIssuance(db:Firestore,options:{enabled:boolean;now:()=>number;maxLots?:number}){
@@ -63,7 +61,7 @@ export function createConnectWalletIssuance(db:Firestore,options:{enabled:boolea
       const a=approvalDoc.data() as ApprovedIssuance;validate(a,approvalKey);
       const eligibleAppIds=[...a.eligibleAppIds].sort();
       const fingerprint=hash([a.sourceKind,a.sourceRef,a.walletId,a.holderKind,a.holderRef,eligibleAppIds,
-        a.lotKind,a.startsAtMs,a.expiresAtMs,a.approvalExpiresAtMs,a.policyVersion,...WALLET_METERS.map(m=>a.grants[m])]);
+        a.lotKind,a.startsAtMs,a.expiresAtMs,a.approvalExpiresAtMs,a.policyVersion,...amountFingerprint(a.grants)]);
       const walletRef=db.collection(CONNECT_WALLET_ROOT).doc(a.walletId);
       const lotId=approvalKey;
       const lotRef=walletRef.collection('lots').doc(lotId);
@@ -73,7 +71,7 @@ export function createConnectWalletIssuance(db:Firestore,options:{enabled:boolea
           fail('ISSUANCE_REPLAY_CONFLICT');
         const existing=(await tx.get(lotRef)).data() as AccountedLot;
         assertLotConservation(existing);
-        if(existing.id!==lotId||existing.walletId!==a.walletId||WALLET_METERS.some(m=>existing.granted[m]!==a.grants[m]))
+        if(existing.id!==lotId||existing.walletId!==a.walletId||WALLET_METERS.some(m=>meterValue(existing.granted,m)!==meterValue(a.grants,m)))
           fail('ISSUANCE_RECEIPT_INCONSISTENT');
         return {created:false,walletId:a.walletId,lotId};
       }
@@ -88,7 +86,7 @@ export function createConnectWalletIssuance(db:Firestore,options:{enabled:boolea
       if(lots.size>=maxLots)fail('ISSUANCE_LOT_BOUND');
       const lot:AccountedLot={id:lotId,walletId:a.walletId,eligibleAppIds,kind:a.lotKind,
         startsAtMs:a.startsAtMs,expiresAtMs:a.expiresAtMs,granted:{...a.grants},available:{...a.grants},
-        consumed:zero(),reserved:zero(),retired:zero(),revoked:false};
+        consumed:zeroAmounts(a.grants),reserved:zeroAmounts(a.grants),retired:zeroAmounts(a.grants),revoked:false};
       assertLotConservation(lot);
       tx.create(lotRef,lot);
       tx.create(receiptRef,{schemaVersion:1,fingerprint,walletId:a.walletId,lotId,sourceKind:a.sourceKind,

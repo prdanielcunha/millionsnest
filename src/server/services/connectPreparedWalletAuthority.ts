@@ -3,7 +3,7 @@ import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import type { UsageReadDependencies } from './connectUsageReadHandler.ts';
 import { resolveConnectCommercialAuthority } from './connectOrganizationUsageRead.ts';
 import type { ConnectWalletStorePorts } from './connectWalletFirestoreStore.ts';
-import { WALLET_METERS } from './connectWalletAllocation.ts';
+import { amountFingerprint, validAmounts } from './connectWalletAllocation.ts';
 
 export const CONNECT_PREPARED_TASK_ROOT='connect_commercial_prepared_tasks';
 export const CONNECT_EVIDENCE_ROOT='connect_commercial_operation_evidence';
@@ -17,13 +17,13 @@ const id=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.
 const uint=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export const preparedOperationId=(r:Request)=>hash([1,r.scope.walletId,r.scope.actorRef,r.scope.appId,r.idempotencyKey]);
-const fingerprint=(r:Request)=>hash([r.requestFingerprint,r.correlationId,r.channel,...WALLET_METERS.map(m=>r.demand[m])]);
+const fingerprint=(r:Request)=>hash([r.requestFingerprint,r.correlationId,r.channel,...amountFingerprint(r.demand)]);
 const sameScope=(a:any,b:Request['scope'])=>a?.walletId===b.walletId&&a?.actorRef===b.actorRef&&a?.appId===b.appId;
 const sameSelection=(a:any,b:Identity['selection'])=>a?.appId===b.appId&&a?.holder?.kind===b.holder.kind&&a?.holder?.ref===b.holder.ref;
 export function connectOperationEvidenceKey(operationId:string,eventId:string){return hash([1,operationId,eventId]);}
 export function connectOperationEvidenceFingerprint(event:Event){
   if('kind' in event){
-    if(event.kind==='settle')return hash([event.kind,event.eventId,event.expectedRevision,event.dispatchRef,...WALLET_METERS.map(m=>event.consumed[m])]);
+    if(event.kind==='settle'){if(!validAmounts(event.consumed))throw Error('INVALID_METERS');return hash([event.kind,event.eventId,event.expectedRevision,event.dispatchRef,...amountFingerprint(event.consumed)]);}
     if(event.kind==='dispatch'||event.kind==='unknown')return hash([event.kind,event.eventId,event.expectedRevision,event.dispatchRef]);
     return hash([event.kind,event.eventId,event.expectedRevision]);
   }

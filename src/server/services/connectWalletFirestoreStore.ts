@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Firestore, Transaction, DocumentSnapshot } from 'firebase-admin/firestore';
 import { CONNECT_WALLET_ROOT } from './connectOrganizationUsageRead.ts';
-import { WALLET_METERS, planWalletAllocation, type Amounts } from './connectWalletAllocation.ts';
+import { WALLET_METERS, validAmounts, meterValue, amountFingerprint, planWalletAllocation, type Amounts } from './connectWalletAllocation.ts';
 import { assertLotConservation, reserveLotUnits, settleLotUnits, type AccountedLot } from './connectWalletAccounting.ts';
 import { transitionReservation, type Reservation, type Command } from './connectReservationLifecycle.ts';
 import { reserveCostBudget, settleCostBudget, type BudgetCounter, type BudgetHold, type CostEstimate, type CostOutcome } from './connectCostBudget.ts';
@@ -74,12 +74,11 @@ export function createConnectWalletFirestoreStore(db:Firestore,ports:ConnectWall
   async function reserve(request:AdmissionRequest){
     requireScope(request.scope);
     if(!id(request.idempotencyKey)||!id(request.correlationId)||!/^([a-f0-9]{64})$/.test(request.requestFingerprint)||
-      request.channel!=='whatsapp'||!request.demand||
-      Object.keys(request.demand).length!==WALLET_METERS.length||WALLET_METERS.some(k=>!uint(request.demand[k]))||
-      request.demand.voiceReplies>request.demand.messages||!WALLET_METERS.some(k=>request.demand[k]>0))throw Error('WALLET_REQUEST_INVALID');
+      request.channel!=='whatsapp'||!validAmounts(request.demand)||
+      request.demand.voiceReplies>request.demand.messages||!WALLET_METERS.some(k=>meterValue(request.demand,k)>0))throw Error('WALLET_REQUEST_INVALID');
     const scope={...request.scope};
     const operationId=hash([1,scope.walletId,scope.actorRef,scope.appId,request.idempotencyKey]);
-    const fingerprint=hash([request.requestFingerprint,request.correlationId,request.channel,...WALLET_METERS.map(m=>request.demand[m])]);
+    const fingerprint=hash([request.requestFingerprint,request.correlationId,request.channel,...amountFingerprint(request.demand)]);
     return db.runTransaction(async tx=>{
       const nowMs=clock();
       const admission=await ports.admit(tx,request,nowMs);

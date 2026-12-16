@@ -533,6 +533,43 @@ try {
   }
   console.log('PASS canonical grant and prepared task admission, verified evidence, issued-lot spend and fresh read');
 
+  // Report-aware issuance and consumption coexist with pre-existing five-meter
+  // lots. Legacy balances must not mint a report entitlement implicitly.
+  const reportApproval={...approval,sourceRef:'synthetic-report-order',grants:{...amount(20),reports:3}};
+  const reportKey=connectIssuanceKey(reportApproval.sourceKind,reportApproval.sourceRef);
+  await db.collection(CONNECT_ISSUANCE_ROOT).doc(reportKey).set(reportApproval);
+  const reportIssuance=createConnectWalletIssuance(db,{enabled:true,now:()=>300,maxLots:10});
+  assert.equal((await reportIssuance(reportKey)).created,true);
+  assert.equal((await reportIssuance(reportKey)).created,false);
+  const reportLotRef=issueWallet.collection('lots').doc(reportKey);
+  assert.equal((await reportLotRef.get()).data()?.available.reports,3);
+  assert.deepEqual((await balance()).reportUsage,{granted:3,available:3,reserved:0,consumed:0,retired:0});
+  await issuedGrant.update({spendUsage:true});
+  const reportRequest={...preparedRequest,idempotencyKey:'report-op',correlationId:'report-corr',demand:{...amount(1),reports:2}};
+  const reportOp=preparedOperationId(reportRequest);
+  const reportFp=createHash('sha256').update(JSON.stringify([reportRequest.requestFingerprint,reportRequest.correlationId,reportRequest.channel,...Object.values(reportRequest.demand)])).digest('hex');
+  await db.collection(CONNECT_PREPARED_TASK_ROOT).doc(reportOp).set({...preparedDoc,operationId:reportOp,correlationId:reportRequest.correlationId,fingerprint:reportFp});
+  const reportHold=await Promise.all([preparedStore.reserve(reportRequest),preparedStore.reserve(reportRequest)]);
+  assert.equal(reportHold.filter(x=>x.created).length,1);
+  assert.deepEqual((await balance()).reportUsage,{granted:3,available:1,reserved:2,consumed:0,retired:0});
+  const reportEvidence=async(event:Parameters<typeof connectOperationEvidenceFingerprint>[0])=>{
+    await db.collection(CONNECT_EVIDENCE_ROOT).doc(connectOperationEvidenceKey(reportOp,event.eventId)).set({
+      schemaVersion:1,status:'verified',operationId:reportOp,eventId:event.eventId,correlationId:reportRequest.correlationId,scope:issuedScope,fingerprint:connectOperationEvidenceFingerprint(event)});
+  };
+  const reportDispatch={kind:'dispatch' as const,eventId:'report-dispatch',expectedRevision:0,dispatchRef:'report-outbox'};
+  await reportEvidence(reportDispatch);await preparedStore.apply(issuedScope,reportOp,reportDispatch);
+  const reportSettle={kind:'settle' as const,eventId:'report-settle',expectedRevision:1,dispatchRef:'report-outbox',consumed:{...amount(1),reports:1}};
+  await reportEvidence(reportSettle);
+  await assert.rejects(preparedStore.apply(issuedScope,reportOp,{...reportSettle,consumed:amount(1)}),/WALLET_EVENT_DENIED/);
+  const reportFinal=await Promise.all([preparedStore.apply(issuedScope,reportOp,reportSettle),preparedStore.apply(issuedScope,reportOp,reportSettle)]);
+  assert.equal(reportFinal.filter(x=>!x.replay).length,1);
+  assert.deepEqual((await balance()).reportUsage,{granted:3,available:2,reserved:0,consumed:1,retired:0});
+  assert.equal(Object.hasOwn((await issuedLotRef.get()).data()!.granted,'reports'),false);
+  assertLotConservation((await reportLotRef.get()).data() as AccountedLot);
+  await assertFails(setDoc(doc(issuanceClient,reportLotRef.path),{available:{reports:100}}));
+  console.log('PASS report quota issuance, reservation, verified settlement, replay and legacy coexistence');
+
+
   // Hub-owned immutable staging: synthetic prices/rates only; no public root
   // or activation. A rejected economic review is retained as a draft.
   const adminUid='catalog-draft-admin', memberUid='catalog-draft-member';
