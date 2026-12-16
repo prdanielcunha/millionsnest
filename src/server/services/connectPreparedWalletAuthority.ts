@@ -84,13 +84,18 @@ export function createConnectPreparedWalletPorts(db:Firestore,options:{enabled:b
         if(!await resolve(tx,stored.scope,nowMs))return false;
         const task=await readTask(tx,r.operationId);
         if(!taskMatches(task,r.operationId,stored.scope,r.correlationId,stored.fingerprint)||
-          !validTime(task?.expiresAtMs,nowMs)||task?.policyVersion!==stored.policyVersion||task?.costKnown!==true||task?.costCeiling!==0)return false;
+          !validTime(task?.expiresAtMs,nowMs)||task?.policyVersion!==stored.policyVersion||task?.costKnown!==true||task?.costCeiling!==0||
+          !Array.isArray(task.budgetKeys)||task.budgetKeys.length!==stored.holds.length||
+          task.budgetKeys.some((k:unknown,i:number)=>k!==stored.holds[i].key))return false;
         const p=await activePolicy(tx,stored.policyVersion,nowMs);
         return p?.allowZeroCost===true;
       }
-      // Historical verified receipts can be reconciled after grant revocation.
-      // No new dispatch is authorized here.
-      return true;
+      // Historical verified receipts can be reconciled after grant revocation,
+      // but remain bound to the original trusted task identity and selector.
+      const historical=await readTask(tx,r.operationId);
+      return historical?.schemaVersion===1&&historical.operationId===r.operationId&&historical.uid===identity.uid&&
+        sameSelection(historical.selection,identity.selection)&&sameScope(historical.scope,stored.scope)&&
+        historical.correlationId===r.correlationId&&historical.fingerprint===stored.fingerprint;
     },
   };
 }
