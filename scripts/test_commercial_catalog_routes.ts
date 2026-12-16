@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import type {Firestore} from 'firebase-admin/firestore';
+import {createStripeSandboxCheckoutPort,type SandboxCheckoutPort} from '../src/server/services/connectSandboxCheckout.ts';
 import {registerConnectCatalogDraftRoutes} from '../src/server/services/ConnectCatalogDraftRoutes.ts';
 import {registerCommercialCatalogRoutes} from '../src/server/services/CommercialCatalogRoutes.js';
 import {isCanonicalGlobalRole} from '../src/lib/permissionService.js';
@@ -13,11 +14,25 @@ const collection=(path:string):any=>({doc:(id:string)=>doc(path+'/'+id),orderBy:
 const db={collection,runTransaction:async(fn:any)=>{const staged=new Map<string,any>();const result=await fn({get:async(r:any)=>snapshot(r.path),create:(r:any,v:any)=>{assert(!records.has(r.path)&&!staged.has(r.path));staged.set(r.path,structuredClone(v))},set:(r:any,v:any)=>staged.set(r.path,structuredClone(v))});for(const [k,v] of staged)records.set(k,v);return result}} as unknown as Firestore;
 const app=express();
 registerCommercialCatalogRoutes(app,{getDb:()=>db,verify:async(token)=>{if(!['founder','tenant','legacy','anonymous'].includes(token))throw Error('bad token');return {uid:token,firebase:{sign_in_provider:token==='anonymous'?'anonymous':'google.com'}}},canManage:isCanonicalGlobalRole});
-let draftEnabled=false;
+let draftEnabled=false,sandboxEnabled=false,providerCreates=0,providerPaid=false,providerMismatch=false;
+const providerSessions=new Map<string,Awaited<ReturnType<SandboxCheckoutPort['create']>>>();
+const sandboxPort:SandboxCheckoutPort={
+ async create(order){
+  providerCreates++;
+  const id='cs_test_'+order.orderId;
+  const s={id,livemode:false,mode:'payment',currency:'brl',amount_total:order.quote.totalInCents,payment_status:'unpaid',status:'open',
+   url:'https://checkout.stripe.com/c/pay/'+id,client_reference_id:order.orderId,metadata:{connect_sandbox:'1',order_id:order.orderId,fingerprint:order.fingerprint}};
+  providerSessions.set(id,s);return s;
+ },
+ async retrieve(id){
+  const s=providerSessions.get(id);if(!s)throw Error('missing');
+  return {...s,amount_total:providerMismatch?1:s.amount_total,status:providerPaid?'complete':s.status,payment_status:providerPaid?'paid':s.payment_status};
+ },
+};
 registerConnectCatalogDraftRoutes(app,{enabled:()=>draftEnabled,getDb:()=>db,verify:async token=>{
-  if(!['founder','tenant','legacy','anonymous'].includes(token))throw Error('invalid token');
+  if(!['founder','tenant','legacy','anonymous','other-founder'].includes(token))throw Error('invalid token');
   return {uid:token,firebase:{sign_in_provider:token==='anonymous'?'anonymous':'google.com'}};
-},canManage:isCanonicalGlobalRole,now:()=>1000});
+},canManage:isCanonicalGlobalRole,now:()=>1000,sandboxPort:()=>sandboxEnabled?sandboxPort:null});
 const server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));const address=server.address();assert(address&&typeof address!=='string');
 const root='http://127.0.0.1:'+address.port,admin='/api/admin/commercial/catalogs/lumevia',pub='/api/v1/public/commercial/catalogs/lumevia';
 const call=(path:string,token?:string,input?:any)=>fetch(root+path,{method:input===undefined?'GET':'PUT',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(input!==undefined?{'Content-Type':'application/json'}:{})},...(input!==undefined?{body:JSON.stringify(input)}:{})});
@@ -79,6 +94,45 @@ try{
  assert.equal(approved.draft.rateEvidenceVerified,false);
  assert.equal(records.has('commercialCatalogs/connect'),false);
  assert.equal((await init('founder')).status,409);
+ const sandboxPath='/api/admin/commercial/catalogs/connect/sandbox-orders';
+ const buy=(token:string,body:unknown)=>fetch(root+sandboxPath,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const cart={requestId:'test-cart',expectedRevision:1,items:[{packageId:'essential',quantity:2},{packageId:'plus',quantity:1}]};
+ assert.throws(()=>createStripeSandboxCheckoutPort('sk_live_fake','https://millionsnest.com'),/SANDBOX_DISABLED/);
+ assert.equal((await buy('founder',cart)).status,404);
+ sandboxEnabled=true;
+ assert.equal((await buy('tenant',cart)).status,403);
+ assert.equal((await buy('founder',{...cart,expectedRevision:9})).status,409);
+ assert.equal((await buy('founder',{...cart,items:[{packageId:'mini',quantity:1}]})).status,400);
+ assert.equal((await buy('founder',{...cart,totalInCents:1})).status,400);
+ assert.equal(providerCreates,0);
+ const checkout=await buy('founder',cart);assert.equal(checkout.status,201);
+ const order=await checkout.json();
+ assert.equal(order.totalInCents,3990);
+ assert.equal(order.grants.messages,340);
+ assert.equal(order.reportUnits,31);
+ assert.equal(order.sandbox,true);
+ assert.equal(order.realCreditsIssued,false);
+ assert.equal(order.commercialActivationAllowed,false);
+ assert.match(order.checkoutUrl,/^https:\/\/checkout\.stripe\.com\//);
+ assert.equal(order.status,'pending');
+ assert.equal((await buy('founder',{...cart,items:[...cart.items].reverse()})).status,201);
+ assert.equal(providerCreates,1);
+ assert.equal((await buy('founder',{...cart,items:[{packageId:'essential',quantity:1}]})).status,409);
+ records.set('users/other-founder',{systemRole:'founder'});
+ assert.equal((await call(sandboxPath+'/'+order.orderId,'tenant')).status,403);
+ assert.equal((await call(sandboxPath+'/'+order.orderId,'other-founder')).status,404);
+ providerPaid=true;
+ const verified=await (await call(sandboxPath+'/'+order.orderId,'founder')).json();
+ assert.equal(verified.status,'test_paid');
+ assert.equal(verified.realCreditsIssued,false);
+ assert.equal(verified.checkoutUrl,null);
+ assert.equal(records.has('commercialCatalogs/connect'),false);
+ assert.ok(![...records.keys()].some(k=>k.startsWith('connect_commercial_issuance')||k.startsWith('connect_commercial_wallets')));
+ providerMismatch=true;
+ assert.equal((await call(sandboxPath+'/'+order.orderId,'founder')).status,503);
+ providerMismatch=false;
+ sandboxEnabled=false;
+ assert.equal((await call(sandboxPath+'/'+order.orderId,'founder')).status,404);
  records.set('users/founder',{systemRole:'founder',status:'suspended'});
  assert.equal((await call(draft,'founder')).status,403);
  assert.equal((await call(draft,'founder',proposal)).status,403);

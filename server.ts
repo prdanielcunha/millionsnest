@@ -1,4 +1,5 @@
 import {registerCommercialCatalogRoutes} from './src/server/services/CommercialCatalogRoutes.js';
+import {createStripeSandboxCheckoutPort} from './src/server/services/connectSandboxCheckout.ts';
 import {registerConnectCatalogDraftRoutes} from './src/server/services/ConnectCatalogDraftRoutes.ts';
 import {ECOSYSTEM_TRIAL_POLICY_VERSION} from './src/lib/ecosystemTrialPolicy.js';
 import express from 'express';
@@ -2186,7 +2187,12 @@ async function startServer() {
     }));
     app.use(cors());
     registerCommercialCatalogRoutes(app,{getDb,verify:token=>admin.auth().verifyIdToken(token),canManage:isCanonicalGlobalRole});
-    registerConnectCatalogDraftRoutes(app,{enabled:()=>process.env.CONNECT_CATALOG_DRAFT_ADMIN_ENABLED==='true',getDb,verify:token=>admin.auth().verifyIdToken(token,true),canManage:isCanonicalGlobalRole,now:()=>Date.now()});
+    registerConnectCatalogDraftRoutes(app,{enabled:()=>process.env.CONNECT_CATALOG_DRAFT_ADMIN_ENABLED==='true',getDb,verify:token=>admin.auth().verifyIdToken(token,true),canManage:isCanonicalGlobalRole,now:()=>Date.now(),sandboxPort:()=>{
+      if(process.env.CONNECT_STRIPE_SANDBOX_ENABLED!=='true')return null;
+      const key=process.env.CONNECT_STRIPE_SANDBOX_SECRET_KEY;
+      if(!key||!key.startsWith('sk_test_'))return null;
+      return createStripeSandboxCheckoutPort(key,'https://millionsnest.com');
+    }});
 
   // Webhook Stripe tem que usar express.raw
   

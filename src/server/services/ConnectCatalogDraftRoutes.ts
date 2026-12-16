@@ -1,5 +1,6 @@
 import express, { type Express, type Request, type Response } from 'express';
 import type { Firestore } from 'firebase-admin/firestore';
+import { createConnectSandboxCheckout,type SandboxCheckoutPort } from './connectSandboxCheckout.ts';
 import { buildApprovedConnectPlanningDraft } from './connectApprovedDraft.ts';
 import { createConnectCatalogDraftStore } from './connectCatalogDraftStore.ts';
 
@@ -9,6 +10,7 @@ type Dependencies={
   verify:(token:string)=>Promise<{uid:string;firebase?:{sign_in_provider?:string}}>;
   canManage:(role:string)=>boolean;
   now:()=>number;
+  sandboxPort?:()=>SandboxCheckoutPort|null;
 };
 class RouteError extends Error {
   constructor(readonly status:number,readonly code:string){super(code);}
@@ -40,6 +42,11 @@ export function registerConnectCatalogDraftRoutes(app:Express,deps:Dependencies)
     res.set('Cache-Control','no-store');
     if(e instanceof RouteError)return res.status(e.status).json({code:e.code});
     const code=e instanceof Error?e.message:'';
+    if(code==='CONNECT_SANDBOX_DISABLED')return res.status(404).json({code});
+    if(code==='CONNECT_SANDBOX_DENIED')return res.status(403).json({code});
+    if(code==='CONNECT_SANDBOX_NOT_FOUND')return res.status(404).json({code});
+    if(['CONNECT_SANDBOX_CONFLICT','CONNECT_SANDBOX_STALE','CONNECT_SANDBOX_EXPIRED','CONNECT_SANDBOX_MARGIN'].includes(code))return res.status(409).json({code});
+    if(['CONNECT_SANDBOX_INVALID','CONNECT_SANDBOX_PACKAGE_UNAVAILABLE','CONNECT_QUOTE_INVALID','CONNECT_QUOTE_LIMIT','CONNECT_PACKAGE_UNAVAILABLE'].includes(code))return res.status(400).json({code});
     if(code==='CONNECT_DRAFT_DENIED')return res.status(403).json({code});
     if(code==='CONNECT_DRAFT_DISABLED')return res.status(404).json({code});
     if(code==='CONNECT_DRAFT_REVISION_CONFLICT')return res.status(409).json({code});
@@ -81,6 +88,31 @@ export function registerConnectCatalogDraftRoutes(app:Express,deps:Dependencies)
       const result=await stage({actorUid:uid,expectedPreviousRevision:0,candidate:buildApprovedConnectPlanningDraft(deps.now())});
       res.set('Cache-Control','no-store');
       return res.status(201).json(result);
+    }catch(e){return respond(res,e);}
+  });
+  // Dedicated admin test checkout; never mounted in ordinary billing routes.
+  const sandboxPath='/api/admin/commercial/catalogs/connect/sandbox-orders';
+  async function sandbox(req:Request){
+    const {db,uid}=await authorize(req);
+    const port=deps.sandboxPort?.();
+    if(!port)throw new RouteError(404,'CONNECT_SANDBOX_DISABLED');
+    return {uid,service:createConnectSandboxCheckout(db,{enabled:true,now:deps.now,canManage:deps.canManage,port})};
+  }
+  app.post(sandboxPath,express.json({limit:'4kb'}),async(req,res)=>{
+    try{
+      const {uid,service}=await sandbox(req);
+      if(!req.is('application/json'))throw new RouteError(415,'CONNECT_DRAFT_CONTENT_TYPE');
+      const result=await service.create(uid,req.body);
+      res.set('Cache-Control','no-store');
+      return res.status(201).json(result);
+    }catch(e){return respond(res,e);}
+  });
+  app.get(sandboxPath+'/:orderId',async(req,res)=>{
+    try{
+      const {uid,service}=await sandbox(req);
+      const result=await service.status(uid,req.params.orderId);
+      res.set('Cache-Control','no-store');
+      return res.json(result);
     }catch(e){return respond(res,e);}
   });
   app.put(rootPath,express.json({limit:'64kb'}),async(req,res)=>{
