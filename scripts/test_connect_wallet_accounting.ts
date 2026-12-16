@@ -16,4 +16,15 @@ check('reject foreign and duplicate lots and duplicate movements',()=>{assert.th
 check('reject overspend and invalid settlement',()=>{assert.throws(()=>reserveLotUnits([lot],'wallet','connect',[{...allocation,quantity:6}],20),/LOT_INSUFFICIENT/);assert.throws(()=>settleLotUnits([reserve()],'wallet',[{...movement,released:3}],50),/LOT_INVALID_SETTLEMENT/);assert.throws(()=>settleLotUnits([lot],'wallet',[movement],50),/LOT_INVALID_SETTLEMENT/);});
 check('reject corrupt accounting, overflow, revoked available',()=>{assert.throws(()=>assertLotConservation({...lot,available:counts(6,2,60)}),/LOT_CONSERVATION/);assert.throws(()=>assertLotConservation({...lot,available:counts(Number.MAX_SAFE_INTEGER),reserved:counts(1)}),/LOT_OVERFLOW/);assert.throws(()=>assertLotConservation({...lot,revoked:true}),/LOT_CONSERVATION/);});
 check('batch failure leaves original lots intact',()=>{const snapshot=JSON.stringify(lot);assert.throws(()=>reserveLotUnits([lot],'wallet','connect',[allocation,{lotId:'a',meter:'images',quantity:1}],20),/LOT_INSUFFICIENT/);assert.equal(JSON.stringify(lot),snapshot);});
-console.log('Lot accounting: '+n+'/10 passed');
+check('legacy lots cannot spend reports',()=>{assert.throws(()=>reserveLotUnits([lot],'wallet','connect',[{lotId:'a',meter:'reports',quantity:1}],20),/LOT_INSUFFICIENT/);});
+check('report counts conserve across reserve and expiry',()=>{
+ const reportLot:AccountedLot={...lot,granted:{...lot.granted,reports:3},available:{...lot.available,reports:3},reserved:{...lot.reserved,reports:0},consumed:{...lot.consumed,reports:0},retired:{...lot.retired,reports:0}};
+ const a={lotId:'a',meter:'reports' as const,quantity:2};
+ const held=reserveLotUnits([reportLot],'wallet','connect',[a],20)[0];
+ assert.equal(held.available.reports,1);
+ const settled=settleLotUnits([held],'wallet',[{...a,consumed:1,released:1}],100)[0];
+ assert.equal(settled.consumed.reports,1);assert.equal(settled.available.reports,0);assert.equal(settled.retired.reports,2);
+ assertLotConservation(settled);
+ assert.throws(()=>assertLotConservation({...reportLot,reserved:counts()}),/LOT_INVALID_COUNTS/);
+});
+console.log('Lot accounting: '+n+'/12 passed');
