@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import type {Firestore} from 'firebase-admin/firestore';
+import {registerConnectCatalogDraftRoutes} from '../src/server/services/ConnectCatalogDraftRoutes.ts';
 import {registerCommercialCatalogRoutes} from '../src/server/services/CommercialCatalogRoutes.js';
 import {isCanonicalGlobalRole} from '../src/lib/permissionService.js';
 
@@ -12,6 +13,11 @@ const collection=(path:string):any=>({doc:(id:string)=>doc(path+'/'+id),orderBy:
 const db={collection,runTransaction:async(fn:any)=>{const staged=new Map<string,any>();const result=await fn({get:async(r:any)=>snapshot(r.path),create:(r:any,v:any)=>{assert(!records.has(r.path)&&!staged.has(r.path));staged.set(r.path,structuredClone(v))},set:(r:any,v:any)=>staged.set(r.path,structuredClone(v))});for(const [k,v] of staged)records.set(k,v);return result}} as unknown as Firestore;
 const app=express();
 registerCommercialCatalogRoutes(app,{getDb:()=>db,verify:async(token)=>{if(!['founder','tenant','legacy','anonymous'].includes(token))throw Error('bad token');return {uid:token,firebase:{sign_in_provider:token==='anonymous'?'anonymous':'google.com'}}},canManage:isCanonicalGlobalRole});
+let draftEnabled=false;
+registerConnectCatalogDraftRoutes(app,{enabled:()=>draftEnabled,getDb:()=>db,verify:async token=>{
+  if(!['founder','tenant','legacy','anonymous'].includes(token))throw Error('invalid token');
+  return {uid:token,firebase:{sign_in_provider:token==='anonymous'?'anonymous':'google.com'}};
+},canManage:isCanonicalGlobalRole,now:()=>1000});
 const server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));const address=server.address();assert(address&&typeof address!=='string');
 const root='http://127.0.0.1:'+address.port,admin='/api/admin/commercial/catalogs/lumevia',pub='/api/v1/public/commercial/catalogs/lumevia';
 const call=(path:string,token?:string,input?:any)=>fetch(root+path,{method:input===undefined?'GET':'PUT',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(input!==undefined?{'Content-Type':'application/json'}:{})},...(input!==undefined?{body:JSON.stringify(input)}:{})});
@@ -29,5 +35,34 @@ try{
  const hist=await (await call(admin+'/history','founder')).json();assert.equal(hist.versions.length,2);assert.equal(hist.versions[0].actorUid,'founder');
  assert.equal(records.get('commercialCatalogs/lumevia/versions/1').catalog.products[2].priceInCents,5990);
  assert.equal((await call(admin,'founder',{...input,expectedRevision:next.revision,products:input.products.filter((p:any)=>p.id!=='magic')})).status,400);
+ const draft='/api/admin/commercial/catalogs/connect/draft';
+ assert.equal((await call(draft,'founder')).status,404);
+ draftEnabled=true;
+ assert.equal((await call(draft)).status,401);
+ assert.equal((await call(draft,'bad')).status,401);
+ for(const role of ['tenant','legacy','anonymous'])assert.equal((await call(draft,role)).status,403);
+ assert.equal((await call(draft,'founder')).headers.get('cache-control'),'no-store');
+ assert.equal((await (await call(draft,'founder')).json()).draft,null);
+ const fee={normal:{paymentBps:469,taxBps:600,lossBps:200,fixedPaymentMicroBrl:0},conservative:{paymentBps:469,taxBps:1550,lossBps:200,fixedPaymentMicroBrl:0}};
+ const proposal={expectedPreviousRevision:0,candidate:{
+  catalog:{revision:1,version:'synthetic-v15',status:'draft',currency:'BRL',offers:[{id:'essential',active:true,priceInCents:1000,grants:{messages:80,voiceReplies:12,sttSeconds:900,images:20,pdfPages:10}}]},
+  expectedRevision:1,expectedRateRevision:'synthetic',
+  offers:[{packageId:'essential',reportLimit:8,modes:['consolidated'],rateCard:{revision:'synthetic',validUntilMs:9000,unit:'micro-BRL',costs:{message:45000,voiceReply:10000,sttSecond:334,image:12000,pdfPage:12000,report:25000,overhead:750000}}}],
+  fees:{consolidated:fee,separate:{normal:{...fee.normal,fixedPaymentMicroBrl:390000},conservative:{...fee.conservative,fixedPaymentMicroBrl:390000}}}
+ }};
+ assert.equal((await call(draft,'tenant',proposal)).status,403);
+ assert.equal((await call(draft,'founder',{...proposal,actorUid:'tenant'})).status,400);
+ const staged=await call(draft,'founder',proposal);assert.equal(staged.status,201);
+ assert.equal((await staged.json()).commercialActivationAllowed,false);
+ const view=await (await call(draft,'founder')).json();assert.equal(view.draft.revision,1);assert.equal(view.draft.rateEvidenceVerified,false);
+ assert.equal(view.draft.review.passesEconomicReview,true);
+ assert.equal((await call(draft,'founder',proposal)).status,409);
+ assert.equal((await call('/api/v1/public/commercial/catalogs/connect')).status,404);
+ assert.equal(records.has('commercialCatalogs/connect'),false);
+ records.set('users/founder',{systemRole:'founder',status:'suspended'});
+ assert.equal((await call(draft,'founder')).status,403);
+ assert.equal((await call(draft,'founder',proposal)).status,403);
+ draftEnabled=false;
+ assert.equal((await call(draft,'founder')).status,404);
  console.log('COMMERCIAL_AUTHENTICATED_ROUTE_TEST_OK');
 }finally{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()))}
