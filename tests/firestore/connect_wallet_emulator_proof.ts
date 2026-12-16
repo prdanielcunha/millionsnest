@@ -2,6 +2,8 @@
  * No provider, Stripe, cloud credential or real account is permitted.
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createConnectPreparedWalletPorts, preparedOperationId, connectOperationEvidenceKey, connectOperationEvidenceFingerprint, CONNECT_PREPARED_TASK_ROOT, CONNECT_EVIDENCE_ROOT, CONNECT_POLICY_ROOT } from '../../src/server/services/connectPreparedWalletAuthority.ts';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
@@ -460,6 +462,76 @@ try {
     await assertFails(setDoc(doc(issuanceClient,ref.path),{status:'approved'}));
   }
   console.log('PASS actual transactional approved issuance, replay, conflict, expiry, lot limit and client isolation');
+
+  // End-to-end in the emulator: issued lot -> canonical grant -> prepared
+  // operation -> exact verified evidence -> settlement -> fresh Hub balance.
+  // The evidence writer is a synthetic fixture, not a real provider.
+  const issuedScope={walletId:issueWallet.id,actorRef:'issuer-actor',appId:'nestbalance'};
+  const issuedSelection={appId:'nestbalance',holder:{kind:'personal' as const,ref:'issuer-user'}};
+  const issuedIdentity={uid:'issuer-user',authTimeSeconds:100,selection:issuedSelection};
+  await db.collection('users').doc('issuer-user').set({status:'active',nestBalanceRevokedBeforeSeconds:0});
+  const issuedGrant=db.collection(CONNECT_ACCESS_ROOT).doc(connectCommercialAccessKey('issuer-user','nestbalance','personal','issuer-user'));
+  await issuedGrant.set({schemaVersion:1,status:'active',uid:'issuer-user',appId:'nestbalance',holderKind:'personal',holderRef:'issuer-user',walletId:issueWallet.id,actorRef:issuedScope.actorRef,readUsage:true,spendUsage:false,expiresAtMs:8000});
+  const preparedPolicy={allowOrganization:false,allowNestBalance:true};
+  const readIssued=createConnectCommercialUsageRead(db,preparedPolicy);
+  const balance=async()=>{
+    const r=await readIssued({...issuedIdentity,nowMs:300,maxLots:10});
+    if(r.kind!=='authorized')throw Error('expected authorized read');
+    return buildConnectUsageSnapshot({scope:r.scope,lots:r.lots,complete:true,nowMs:300,validUntilMs:400,maxLots:10});
+  };
+  const beforeIssued=await balance();
+  const preparedKeys=budgetScopes.map(scope=>'prepared_'+scope);
+  for(const [i,k] of preparedKeys.entries())await db.collection(CONNECT_BUDGET_ROOT).doc(k).set({key:k,scope:budgetScopes[i],periodId:'prepared_period',currency:'BRL',unit:'micro-BRL',limit:0,reserved:0,incurred:0});
+  const policyRef=db.collection(CONNECT_POLICY_ROOT).doc('prepared-v1');
+  await policyRef.set({schemaVersion:1,status:'active',version:'prepared-v1',allowZeroCost:true,expiresAtMs:900});
+  const preparedRequest={scope:issuedScope,idempotencyKey:'prepared-1',correlationId:'prepared-correlation',requestFingerprint:'b'.repeat(64),channel:'whatsapp' as const,demand:amount(1,0,0)};
+  const preparedId=preparedOperationId(preparedRequest);
+  const preparedRef=db.collection(CONNECT_PREPARED_TASK_ROOT).doc(preparedId);
+  const preparedFingerprint=createHash('sha256').update(JSON.stringify([preparedRequest.requestFingerprint,preparedRequest.correlationId,preparedRequest.channel,...Object.values(preparedRequest.demand)])).digest('hex');
+  const preparedDoc={schemaVersion:1,status:'prepared',operationId:preparedId,uid:'issuer-user',selection:issuedSelection,scope:issuedScope,correlationId:preparedRequest.correlationId,fingerprint:preparedFingerprint,expiresAtMs:800,policyVersion:'prepared-v1',budgetKeys:preparedKeys,costKnown:true,costCeiling:0};
+  await preparedRef.set(preparedDoc);
+  const preparedPorts=createConnectPreparedWalletPorts(db,{enabled:true,identity:issuedIdentity,policy:preparedPolicy,now:()=>300});
+  const preparedStore=createConnectWalletFirestoreStore(db,preparedPorts);
+  await assert.rejects(preparedStore.reserve(preparedRequest),/WALLET_ADMISSION_DENIED/);
+  await issuedGrant.update({spendUsage:true});
+  await assert.rejects(createConnectWalletFirestoreStore(db,createConnectPreparedWalletPorts(db,{enabled:false,identity:issuedIdentity,policy:preparedPolicy,now:()=>300})).reserve(preparedRequest),/WALLET_ADMISSION_DENIED/);
+  await preparedRef.update({costKnown:false});
+  await assert.rejects(preparedStore.reserve(preparedRequest),/WALLET_ADMISSION_DENIED/);
+  await preparedRef.set(preparedDoc);
+  await assert.rejects(preparedStore.reserve({...preparedRequest,demand:amount(2)}),/WALLET_ADMISSION_DENIED/);
+  const preparedReservation=await preparedStore.reserve(preparedRequest);
+  assert.equal(preparedReservation.created,true);
+  assert.equal((await balance()).meters.messages.available,beforeIssued.meters.messages.available-1);
+  const evidenceFor=async(event:Parameters<typeof connectOperationEvidenceFingerprint>[0])=>{
+    const ref=db.collection(CONNECT_EVIDENCE_ROOT).doc(connectOperationEvidenceKey(preparedId,event.eventId));
+    await ref.set({schemaVersion:1,status:'verified',operationId:preparedId,eventId:event.eventId,correlationId:preparedRequest.correlationId,scope:issuedScope,fingerprint:connectOperationEvidenceFingerprint(event)});
+    return ref;
+  };
+  const preparedDispatch={kind:'dispatch' as const,eventId:'prepared-dispatch',expectedRevision:0,dispatchRef:'prepared-provider-reference'};
+  await assert.rejects(preparedStore.apply(issuedScope,preparedId,preparedDispatch),/WALLET_EVENT_DENIED/);
+  const dispatchEvidence=await evidenceFor(preparedDispatch);
+  await issuedGrant.update({spendUsage:false});
+  await assert.rejects(preparedStore.apply(issuedScope,preparedId,preparedDispatch),/WALLET_EVENT_DENIED/);
+  await issuedGrant.update({spendUsage:true});
+  await policyRef.update({status:'revoked'});
+  await assert.rejects(preparedStore.apply(issuedScope,preparedId,preparedDispatch),/WALLET_EVENT_DENIED/);
+  await policyRef.update({status:'active'});
+  await preparedStore.apply(issuedScope,preparedId,preparedDispatch);
+  await issuedGrant.update({spendUsage:false});
+  const preparedSettlement={kind:'settle' as const,eventId:'prepared-settle',expectedRevision:1,dispatchRef:preparedDispatch.dispatchRef,consumed:amount(1)};
+  await evidenceFor(preparedSettlement);
+  await assert.rejects(preparedStore.apply(issuedScope,preparedId,{...preparedSettlement,consumed:amount()}),/WALLET_EVENT_DENIED/);
+  await preparedStore.apply(issuedScope,preparedId,preparedSettlement);
+  const preparedCost={eventId:'prepared-cost',outcome:{known:true as const,incurred:0}};
+  await evidenceFor(preparedCost);
+  await preparedStore.reconcileCost(issuedScope,preparedId,preparedCost);
+  assert.equal((await balance()).meters.messages.consumed,beforeIssued.meters.messages.consumed+1);
+  for(const ref of [preparedRef,policyRef,dispatchEvidence]){
+    await assertFails(getDoc(doc(issuanceClient,ref.path)));
+    await assertFails(setDoc(doc(issuanceClient,ref.path),{status:'active'}));
+  }
+  console.log('PASS canonical grant and prepared task admission, verified evidence, issued-lot spend and fresh read');
+
 
 
 
