@@ -4,7 +4,7 @@
  * Caller must supply independently verified server-owned cost assumptions.
  * Reports and overhead are explicit cost dimensions, NOT new wallet meters.
  */
-import { CONNECT_QUOTE_METERS, type ConnectQuoteOffer } from './connectPackageQuote.ts';
+import { CONNECT_QUOTE_METERS, type ConnectQuoteOffer, type ConnectQuoteCatalog } from './connectPackageQuote.ts';
 
 export const ECONOMICS_COST_KEYS = ['message', 'voiceReply', 'sttSecond', 'image', 'pdfPage', 'report', 'overhead'] as const;
 export type EconomicsCostKey = typeof ECONOMICS_COST_KEYS[number];
@@ -74,5 +74,81 @@ export function evaluateConnectPackageEconomics(input: {
     contributionMicroBrl:safe(contribution), minimumContributionMicroBrl:safe(minimum),
     maxOperatingMicroBrl:safe(revenue-payment-tax-loss-minimum),
     meetsMargin: contribution >= minimum,
+  };
+}
+
+export type ConnectSaleMode = 'consolidated' | 'separate';
+type ScenarioFees = Omit<EconomicsScenario, 'minimumMarginBps' | 'variableCostMultiplierBps'>;
+export type CatalogOfferEconomics = Readonly<{
+  packageId: string;
+  reportLimit: number;
+  rateCard: EconomicsRateCard;
+  modes: readonly ConnectSaleMode[];
+}>;
+/**
+ * Review every active offer in a draft, in each server-selected sale mode.
+ * No catalog is published here. The caller must separately certify rate
+ * provenance, entitlement, persisted report enforcement and release gates.
+ * Stress below 15% is reported; zero or negative stress contribution blocks review.
+ */
+export function reviewConnectCatalogEconomics(input: {
+  catalog: ConnectQuoteCatalog;
+  expectedRevision: number;
+  expectedRateRevision: string;
+  offers: readonly CatalogOfferEconomics[];
+  fees: Readonly<Record<ConnectSaleMode, {normal: ScenarioFees; conservative: ScenarioFees}>>;
+  nowMs: number;
+}) {
+  if (!input || !uint(input.nowMs) || !uint(input.expectedRevision) || input.expectedRevision === 0 ||
+      typeof input.expectedRateRevision !== 'string' || !input.expectedRateRevision.trim() ||
+      !input.catalog || input.catalog.status !== 'draft' || input.catalog.currency !== 'BRL' ||
+      typeof input.catalog.version !== 'string' || !input.catalog.version.trim() ||
+      input.catalog.revision !== input.expectedRevision || !Array.isArray(input.catalog.offers) ||
+      !input.catalog.offers.length || !Array.isArray(input.offers) || !obj(input.fees))
+    fail('CONNECT_CATALOG_REVIEW_INVALID');
+  const allIds = new Set<string>();
+  const active = new Map<string, ConnectQuoteOffer>();
+  for (const offer of input.catalog.offers) {
+    if (!offer || typeof offer.id !== 'string' || !/^[a-z][a-z0-9_-]{0,63}$/.test(offer.id) ||
+        allIds.has(offer.id) || typeof offer.active !== 'boolean') fail('CONNECT_CATALOG_REVIEW_INVALID');
+    allIds.add(offer.id);
+    if (offer.active) active.set(offer.id,offer);
+  }
+  if (!active.size || input.offers.length !== active.size) fail('CONNECT_CATALOG_REVIEW_INCOMPLETE');
+  const seen = new Set<string>();
+  const evaluations = [];
+  for (const details of input.offers) {
+    if (!details || seen.has(details.packageId)) fail('CONNECT_CATALOG_REVIEW_INCOMPLETE');
+    const offer = active.get(details.packageId);
+    if (!offer) fail('CONNECT_CATALOG_REVIEW_INCOMPLETE');
+    seen.add(details.packageId);
+    if (details.rateCard?.revision !== input.expectedRateRevision) fail('CONNECT_CATALOG_REVIEW_RATE_REVISION');
+    if (!Array.isArray(details.modes) || !details.modes.includes('consolidated') ||
+        new Set(details.modes).size !== details.modes.length ||
+        details.modes.some(m => m !== 'consolidated' && m !== 'separate'))
+      fail('CONNECT_CATALOG_REVIEW_INVALID_MODE');
+    for (const mode of details.modes) {
+      const fee = input.fees[mode];
+      if (!fee || !fee.normal || !fee.conservative ||
+          !uint(fee.normal.fixedPaymentMicroBrl) || !uint(fee.conservative.fixedPaymentMicroBrl) ||
+          (mode === 'separate' && (fee.normal.fixedPaymentMicroBrl < 1 || fee.conservative.fixedPaymentMicroBrl < 1)) ||
+          fee.conservative.taxBps < fee.normal.taxBps ||
+          fee.conservative.paymentBps < fee.normal.paymentBps ||
+          fee.conservative.lossBps < fee.normal.lossBps ||
+          fee.conservative.fixedPaymentMicroBrl < fee.normal.fixedPaymentMicroBrl)
+        fail('CONNECT_CATALOG_REVIEW_INVALID_FEES');
+      const base = {offer,reportLimit:details.reportLimit,rateCard:details.rateCard,nowMs:input.nowMs};
+      const normal = evaluateConnectPackageEconomics({...base,scenario:{...fee.normal,minimumMarginBps:2500,variableCostMultiplierBps:10000}});
+      const conservative = evaluateConnectPackageEconomics({...base,scenario:{...fee.conservative,minimumMarginBps:1500,variableCostMultiplierBps:10000}});
+      const stress = evaluateConnectPackageEconomics({...base,scenario:{...fee.conservative,minimumMarginBps:1500,variableCostMultiplierBps:12000}});
+      evaluations.push({packageId:offer.id,mode,normal,conservative,stress,
+        passes:normal.meetsMargin && conservative.meetsMargin && stress.contributionMicroBrl > 0,
+        stressWarning:!stress.meetsMargin});
+    }
+  }
+  return {catalogRevision:input.catalog.revision,catalogVersion:input.catalog.version,
+    rateRevision:input.expectedRateRevision,evaluations,
+    passesEconomicReview:evaluations.every(e=>e.passes),
+    stressWarnings:evaluations.filter(e=>e.stressWarning).map(e=>({packageId:e.packageId,mode:e.mode})),
   };
 }
