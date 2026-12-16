@@ -44,7 +44,7 @@ function movement(r: Reservation, used: Amounts): Movement[] {
   const remaining = { ...used };
   return r.allocations.map(a => {
     const consumed = Math.min(a.quantity, meterValue(remaining,a.meter));
-    remaining[a.meter] -= consumed;
+    remaining[a.meter] = meterValue(remaining,a.meter)-consumed;
     return { ...a, consumed, released: a.quantity - consumed };
   });
 }
