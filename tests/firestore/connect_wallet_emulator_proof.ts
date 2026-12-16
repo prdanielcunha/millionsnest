@@ -2,6 +2,7 @@
  * No provider, Stripe, cloud credential or real account is permitted.
  */
 import assert from 'node:assert/strict';
+import { createConnectCatalogDraftStore } from '../../src/server/services/connectCatalogDraftStore.ts';
 import { createHash } from 'node:crypto';
 import { createConnectPreparedWalletPorts, preparedOperationId, connectOperationEvidenceKey, connectOperationEvidenceFingerprint, CONNECT_PREPARED_TASK_ROOT, CONNECT_EVIDENCE_ROOT, CONNECT_POLICY_ROOT } from '../../src/server/services/connectPreparedWalletAuthority.ts';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
@@ -531,6 +532,57 @@ try {
     await assertFails(setDoc(doc(issuanceClient,ref.path),{status:'active'}));
   }
   console.log('PASS canonical grant and prepared task admission, verified evidence, issued-lot spend and fresh read');
+
+  // Hub-owned immutable staging: synthetic prices/rates only; no public root
+  // or activation. A rejected economic review is retained as a draft.
+  const adminUid='catalog-draft-admin', memberUid='catalog-draft-member';
+  await db.collection('users').doc(adminUid).set({systemRole:'super_admin',status:'active'});
+  await db.collection('users').doc(memberUid).set({systemRole:'member',status:'active'});
+  const storeOptions={enabled:true,now:()=>300,canManage:(role:string)=>role==='super_admin'};
+  const stage=createConnectCatalogDraftStore(db,storeOptions);
+  const fee={normal:{paymentBps:469,taxBps:600,lossBps:200,fixedPaymentMicroBrl:0},conservative:{paymentBps:469,taxBps:1550,lossBps:200,fixedPaymentMicroBrl:0}};
+  const candidate=(revision:number,messageCost=45000)=>({
+    catalog:{revision,version:'synthetic-'+revision,status:'draft' as const,currency:'BRL' as const,offers:[
+      {id:'essential',active:true,priceInCents:1000,grants:amount(80,12,900,20,10)},
+    ]},
+    expectedRevision:revision,expectedRateRevision:'synthetic-rates',
+    offers:[{packageId:'essential',reportLimit:8,modes:['consolidated'] as const,
+      rateCard:{revision:'synthetic-rates',validUntilMs:900,unit:'micro-BRL' as const,
+        costs:{message:messageCost,voiceReply:10000,sttSecond:334,image:12000,pdfPage:12000,report:25000,overhead:750000}}}],
+    fees:{consolidated:fee,separate:{normal:{...fee.normal,fixedPaymentMicroBrl:390000},conservative:{...fee.conservative,fixedPaymentMicroBrl:390000}}},
+  });
+  const stageInput={actorUid:adminUid,expectedPreviousRevision:0,candidate:candidate(1)};
+  const catalogRoot=db.collection('commercialCatalogs').doc('connect');
+  const draftHead=catalogRoot.collection('draftState').doc('current');
+  const firstRevision=catalogRoot.collection('draftRevisions').doc('1');
+  await assert.rejects(createConnectCatalogDraftStore(db,{...storeOptions,enabled:false})(stageInput),/DRAFT_DISABLED/);
+  await assert.rejects(stage({...stageInput,actorUid:memberUid}),/DRAFT_DENIED/);
+  await assert.rejects(stage({...stageInput,candidate:{...candidate(1),catalog:{...candidate(1).catalog,status:'published'}}}),/REVIEW_INVALID/);
+  assert.equal((await draftHead.get()).exists,false);
+  const writes=await Promise.allSettled([stage(stageInput),stage(stageInput)]);
+  assert.equal(writes.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(writes.filter(r=>r.status==='rejected').length,1);
+  const first=(await firstRevision.get()).data()!;
+  assert.equal(first.status,'draft');
+  assert.equal(first.review.passesEconomicReview,true);
+  assert.equal(first.rateEvidenceVerified,false);
+  assert.equal(first.commercialActivationAllowed,false);
+  assert.equal((await catalogRoot.get()).exists,false);
+  const badDraft=await stage({actorUid:adminUid,expectedPreviousRevision:1,candidate:candidate(2,200000)});
+  assert.equal(badDraft.review.passesEconomicReview,false);
+  assert.equal((await draftHead.get()).data()?.revision,2);
+  assert.deepEqual((await firstRevision.get()).data(),first);
+  await assert.rejects(stage(stageInput),/DRAFT_REVISION_CONFLICT/);
+  await db.collection('users').doc(adminUid).update({status:'suspended'});
+  await assert.rejects(stage({actorUid:adminUid,expectedPreviousRevision:2,candidate:candidate(3)}),/DRAFT_DENIED/);
+  assert.equal((await draftHead.get()).data()?.revision,2);
+  const draftClient=env!.authenticatedContext(adminUid).firestore();
+  for(const ref of [draftHead,firstRevision]){
+    await assertFails(getDoc(doc(draftClient,ref.path)));
+    await assertFails(setDoc(doc(draftClient,ref.path),{status:'published'}));
+  }
+  console.log('PASS immutable Connect draft revisions, concurrent staging, economics review and client isolation');
+
 
 
 
