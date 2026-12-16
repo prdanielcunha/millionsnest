@@ -59,6 +59,26 @@ try{
  assert.equal((await call(draft,'founder',proposal)).status,409);
  assert.equal((await call('/api/v1/public/commercial/catalogs/connect')).status,404);
  assert.equal(records.has('commercialCatalogs/connect'),false);
+ const init=(token:string,body:unknown={})=>fetch(root+draft+'/initialize',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await init('founder')).status,409,'existing revision cannot be replaced');
+ // Reset only the isolated test double, never a real catalog.
+ for(const key of [...records.keys()])if(key.startsWith('commercialCatalogs/connect/'))records.delete(key);
+ assert.equal((await init('tenant')).status,403);
+ assert.equal((await init('founder',{priceInCents:1})).status,400);
+ assert.equal((await init('founder')).status,201);
+ const approved=await (await call(draft,'founder')).json();
+ assert.deepEqual(approved.draft.candidate.catalog.offers.map((o:any)=>[o.id,o.priceInCents,o.grants.messages,o.grants.voiceReplies,o.grants.sttSeconds,o.grants.images,o.grants.pdfPages]),[
+  ['mini',500,40,5,300,5,3],['essential',1000,80,12,900,20,10],['plus',1990,180,30,1800,40,20],['pro',4990,480,80,4500,100,60]
+ ]);
+ assert.deepEqual(approved.draft.candidate.offers.map((o:any)=>o.reportLimit),[3,8,15,40]);
+ assert.deepEqual(approved.draft.candidate.offers[0].modes,['consolidated']);
+ assert.equal(approved.draft.candidate.expectedRateRevision,'v15-unverified-planning');
+ assert.equal(approved.draft.review.evaluations.length,7);
+ assert.equal(approved.draft.review.passesEconomicReview,true);
+ assert.equal(approved.draft.commercialActivationAllowed,false);
+ assert.equal(approved.draft.rateEvidenceVerified,false);
+ assert.equal(records.has('commercialCatalogs/connect'),false);
+ assert.equal((await init('founder')).status,409);
  records.set('users/founder',{systemRole:'founder',status:'suspended'});
  assert.equal((await call(draft,'founder')).status,403);
  assert.equal((await call(draft,'founder',proposal)).status,403);
