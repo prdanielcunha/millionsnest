@@ -6,8 +6,9 @@ import { Shield, Users, Search, AlertCircle, Building, Check, Loader2, User, Tre
 import { useLocation, useNavigate } from "react-router-dom";
 import { EcosystemShell } from "../components/EcosystemShell.js";
 import { ASSIGNABLE_SYSTEM_ROLES, canChangeSystemRole, getSystemRoleLabel } from "../lib/roleResolver.js";
-import { isGlobalPrivilegedUser } from "../lib/permissionService.js";
+import { isCanonicalGlobalRole, isGlobalPrivilegedUser } from "../lib/permissionService.js";
 import { CommercialCatalogPanel } from "../components/admin/CommercialCatalogPanel.js";
+import { ConnectCatalogDraftPanel } from "../components/admin/ConnectCatalogDraftPanel.js";
 import { GrowthFunnelPanel } from "../components/admin/GrowthFunnelPanel.js";
 
 function resolveUserOrganizationContextLocal(
@@ -1311,7 +1312,7 @@ export function EcosystemAdmin() {
               </>
             )}
 
-            {activeTab === 'commercial' && <CommercialCatalogPanel user={user}/>}
+            {activeTab === 'commercial' && <div className="space-y-6"><CommercialCatalogPanel user={user}/>{user && isCanonicalGlobalRole(profile?.systemRole) && <ConnectCatalogDraftPanel key={user.uid} user={user}/>}</div>}
             {activeTab === 'analytics' && (
               <div className="space-y-6">
                 <GrowthFunnelPanel user={user} onRecentEvents={setAnalyticsEvents} />
