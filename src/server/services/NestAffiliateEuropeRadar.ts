@@ -5,7 +5,7 @@ type Context={dbInstance:Firestore;organizationId:string;actorUid:string;isGloba
 type Resolver=(req:Request,res:Response,options:{adminOnly:boolean})=>Promise<Context|null>;
 const COUNTRIES=['ES','FR','IT','PT'];
 const BASE_FIELDS=['id','page_id','page_name','ad_delivery_start_time','ad_delivery_stop_time','ad_creative_bodies','ad_creative_link_titles','ad_creative_link_descriptions','publisher_platforms','languages','eu_total_reach'];
-export class RadarError extends Error {constructor(public code:string,public http=503){super(code)}}
+export class RadarError extends Error {constructor(public code:string,public http=503,public retryAfterMs:number|null=null){super(code)}}
 type Search={country:string;term:string;status:string;from?:string;to?:string};
 export function parseRadarSearch(body:Record<string,unknown>):Search{
  const country=String(body.country??''),term=typeof body.term==='string'?body.term.trim():'',status=String(body.status??'ALL');
@@ -31,23 +31,47 @@ export function normalizeArchiveAd(input:unknown,country:string,observedAt:strin
 }
 export function providerError(status:number,code:unknown){
  if(code===190||status===401)return new RadarError('META_TOKEN_INVALID_OR_EXPIRED',424);
- if(status===403||code===10||code===200)return new RadarError('META_PERMISSION_REQUIRED',424);
  if(status===429||[4,17,32,613].includes(Number(code)))return new RadarError('META_RATE_LIMITED',429);
+ if(status===403||code===10||code===200)return new RadarError('META_PERMISSION_REQUIRED',424);
  if(status===400||code===100)return new RadarError('META_QUERY_OR_FIELD_UNSUPPORTED',422);
  return new RadarError('META_UNAVAILABLE',503);
+}
+export function retryDelay(header:string|null,now=Date.now()){
+ if(!header)return null;
+ const n=Number(header);const delay=Number.isFinite(n)?n*1000:Date.parse(header)-now;
+ return Number.isFinite(delay)?Math.max(0,delay):null;
+}
+async function boundedBody(response:globalThis.Response){
+ const reader=response.body?.getReader();if(!reader)return '';
+ const decoder=new TextDecoder();let size=0,result='';
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2_000_000)throw new RadarError('META_RESPONSE_TOO_LARGE');result+=decoder.decode(value,{stream:true});}return result+decoder.decode();}
+ finally{await reader.cancel().catch(()=>undefined);reader.releaseLock();}
 }
 export async function readArchivePage(s:Search,version:string,token:string,after?:string,request:typeof fetch=fetch,signal?:AbortSignal){
  const timeout=AbortSignal.timeout(12000);
  let r:globalThis.Response;
  try{r=await request(archiveUrl(version,s,after),{headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',signal:signal?AbortSignal.any([signal,timeout]):timeout});}catch{throw new RadarError('META_NETWORK_OR_TIMEOUT');}
  // Never persist or expose raw provider payloads or paging.next URLs.
- const text=await r.text();if(text.length>2_000_000)throw new RadarError('META_RESPONSE_TOO_LARGE');
+ const text=await boundedBody(r);
  let body;try{body=JSON.parse(text)}catch{throw providerError(r.status,null)}
- if(!r.ok||body?.error)throw providerError(r.status,body?.error?.code);
+ if(!r.ok||body?.error){const err=providerError(r.status,body?.error?.code);err.retryAfterMs=retryDelay(r.headers.get('Retry-After'));throw err;}
  if(!Array.isArray(body?.data))throw new RadarError('META_INVALID_RESPONSE');
  const cursor=body?.paging?.cursors?.after;
  const hasNext=typeof body?.paging?.next==='string'&&body.data.length>0;
  return {rows:body.data.slice(0,25).map((x:unknown)=>normalizeArchiveAd(x,s.country,new Date().toISOString())).filter((x:unknown)=>x!==null),next:hasNext&&typeof cursor==='string'&&cursor.length<=4096?cursor:null,incomplete:hasNext&&!(typeof cursor==='string'&&cursor.length<=4096)};
+}
+export async function retryRadarPage<T>(attempt:()=>Promise<T>,signal?:AbortSignal,sleep=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms)),random=Math.random):Promise<T>{
+ for(let i=0;i<2;i++){
+  if(signal?.aborted)throw new RadarError('CANCELLED',499);
+  try{return await attempt()}catch(e){
+   if(!(e instanceof RadarError)||!['META_RATE_LIMITED','META_UNAVAILABLE','META_NETWORK_OR_TIMEOUT'].includes(e.code)||i===1)throw e;
+   const delay=Math.max(e.retryAfterMs??0,500*2**i+Math.floor(random()*250));
+   // Do not retry earlier than the provider requested; return to the operator instead.
+   if(delay>3000)throw e;
+   await sleep(delay);
+  }
+ }
+ throw new RadarError('META_UNAVAILABLE');
 }
 const base=(c:Context)=>c.dbInstance.collection('organizations').doc(c.organizationId).collection('products').doc('nestaffiliate');
 const enabled=()=>process.env.META_AD_LIBRARY_ENABLED==='true';
@@ -82,8 +106,7 @@ export function registerNestAffiliateEuropeRadar(app:Express,resolve:Resolver){
    const abort=new AbortController();res.on('close',()=>abort.abort());
    for(let p=0;p<limit;p++){
     if(abort.signal.aborted)throw new RadarError('CANCELLED',499);
-    await reserve(c);
-    const page=await readArchivePage(s,process.env.META_GRAPH_VERSION!,process.env.META_AD_LIBRARY_TOKEN!,after,fetch,abort.signal);
+    const page=await retryRadarPage(async()=>{await reserve(c);return readArchivePage(s,process.env.META_GRAPH_VERSION!,process.env.META_AD_LIBRARY_TOKEN!,after,fetch,abort.signal);},abort.signal);
     pages++;
     const batch=c.dbInstance.batch();
     for(const a of page.rows){if(!a||seen.has(a.adId))continue;seen.add(a.adId);rows.push(a);batch.create(base(c).collection('radarEuropeMetaObservations').doc(id+'_'+a.adId),{...a,organizationId:c.organizationId,queryId:id});}
@@ -98,9 +121,24 @@ export function registerNestAffiliateEuropeRadar(app:Express,resolve:Resolver){
   }catch(e){
    const err=e instanceof RadarError?e:new RadarError('RADAR_UNAVAILABLE');
    if(ref)await ref.update({state:pages?'PARTIAL':'FAILED',pages,ads,error:err.code,finishedAt:new Date().toISOString()}).catch(()=>undefined);
-   if(!res.headersSent&&!res.destroyed)return res.status(err.http).json({error:err.code,pages,ads});
+   if(!res.headersSent&&!res.destroyed){if(err.retryAfterMs!==null)res.set('Retry-After',String(Math.ceil(err.retryAfterMs/1000)));return res.status(err.http).json({error:err.code,pages,ads});}
   }
  }
+ app.get(prefix+'/history',async(req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  try{const c=await resolve(req,res,{adminOnly:false});if(!c)return;
+   const result=await base(c).collection('radarEuropeQueries').orderBy('createdAt','desc').limit(30).get();
+   return res.json({queries:result.docs.map(d=>d.data()),limit:30});
+  }catch{return res.status(503).json({error:'RADAR_HISTORY_UNAVAILABLE'});}
+ });
+ app.get(prefix+'/search/:id',async(req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  try{const c=await resolve(req,res,{adminOnly:false});if(!c)return;
+   const id=String(req.params.id);if(!/^[a-f0-9-]{36}$/.test(id))return res.status(400).json({error:'INVALID_ID'});
+   const q=await base(c).collection('radarEuropeQueries').doc(id).get();if(!q.exists)return res.status(404).json({error:'QUERY_NOT_FOUND'});
+   return res.json({query:q.data()});
+  }catch{return res.status(503).json({error:'RADAR_HISTORY_UNAVAILABLE'});}
+ });
  app.post(prefix+'/integration/test',express.json({limit:'4kb'}),(req,res)=>void execute(req,res,true));
  app.post(prefix+'/search',express.json({limit:'4kb'}),(req,res)=>void execute(req,res,false));
 }
