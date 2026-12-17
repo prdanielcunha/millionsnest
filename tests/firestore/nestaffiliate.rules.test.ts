@@ -526,3 +526,22 @@ test('V4 private media bytes are inaccessible via browser even to owner/editor',
  await assertFails(getDoc(doc(viewer,ref.path)));
  await assertFails(updateDoc(ref,{bytes:'changed'}));
 });
+
+
+test('Radar Europa manual evidence is append-only, actor-bound and tenant isolated', async () => {
+  const editor=env.authenticatedContext('editor-a').firestore();
+  const viewer=env.authenticatedContext('viewer-a').firestore();
+  const other=env.authenticatedContext('editor-b').firestore();
+  const p='organizations/org-a/products/nestaffiliate/radarEuropeEvidence/';
+  const evidence={id:'eu-test',organizationId:'org-a',actorId:'editor-a',source:'MANUAL',country:'PT',adId:'12345',title:'Fixture',advertiser:'Fixture',domain:null,sourceUrl:'https://www.facebook.com/ads/library/?id=12345',observedAt:'2026-12-17T10:00:00Z',euReach:null,price:null,currency:null,note:''};
+  await assertSucceeds(setDoc(doc(editor,p+'eu-test'),evidence));
+  await assertSucceeds(getDoc(doc(viewer,p+'eu-test')));
+  await assertFails(getDoc(doc(other,p+'eu-test')));
+  await assertFails(updateDoc(doc(editor,p+'eu-test'),{note:'tampered'}));
+  await assertFails(deleteDoc(doc(editor,p+'eu-test')));
+  await assertFails(setDoc(doc(viewer,p+'viewer'),{...evidence,id:'viewer',actorId:'viewer-a'}));
+  await assertFails(setDoc(doc(editor,p+'forged'),{...evidence,id:'forged',source:'META_AD_LIBRARY'}));
+  await assertFails(setDoc(doc(editor,p+'secret'),{...evidence,id:'secret',accessToken:'fixture'}));
+  await assertFails(setDoc(doc(editor,'organizations/org-a/products/nestaffiliate/radarEuropeMetaObservations/fake'),{organizationId:'org-a',source:'META_AD_LIBRARY'}));
+  await assertFails(setDoc(doc(editor,'organizations/org-a/products/nestaffiliate/radarEuropeQueries/fake'),{organizationId:'org-a',state:'COMPLETE'}));
+});
