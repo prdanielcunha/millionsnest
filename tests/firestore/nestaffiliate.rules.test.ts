@@ -5,7 +5,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { readFile } from 'node:fs/promises';
 
 let env: RulesTestEnvironment;
@@ -544,4 +544,21 @@ test('Radar Europa manual evidence is append-only, actor-bound and tenant isolat
   await assertFails(setDoc(doc(editor,p+'secret'),{...evidence,id:'secret',accessToken:'fixture'}));
   await assertFails(setDoc(doc(editor,'organizations/org-a/products/nestaffiliate/radarEuropeMetaObservations/fake'),{organizationId:'org-a',source:'META_AD_LIBRARY'}));
   await assertFails(setDoc(doc(editor,'organizations/org-a/products/nestaffiliate/radarEuropeQueries/fake'),{organizationId:'org-a',state:'COMPLETE'}));
+});
+
+test('Radar review snapshots and project drafts are tenant-scoped and immutable', async()=>{
+ const editor=env.authenticatedContext('editor-a').firestore();
+ const viewer=env.authenticatedContext('viewer-a').firestore();
+ const other=env.authenticatedContext('editor-b').firestore();
+ const prefix='organizations/org-a/products/nestaffiliate/';
+ const base={id:'draft1',organizationId:'org-a',actorId:'editor-a',createdAt:serverTimestamp(),source:'HUMAN_DRAFT'};
+ for(const [name,data] of [['radarEuropeReviews',{...base,offerKey:'ad-123',assessmentJson:'{}',version:'europa-1.0'}],['radarEuropeProjects',{...base,draftJson:'{}'}]] as const){
+  const path=prefix+name+'/draft1';
+  await assertSucceeds(setDoc(doc(editor,path),data));
+  await assertSucceeds(getDoc(doc(viewer,path)));
+  await assertFails(getDoc(doc(other,path)));
+  await assertFails(updateDoc(doc(editor,path),{source:'META_AD_LIBRARY'}));
+  await assertFails(deleteDoc(doc(editor,path)));
+  await assertFails(setDoc(doc(viewer,prefix+name+'/forged'),{...data,id:'forged',actorId:'viewer-a'}));
+ }
 });

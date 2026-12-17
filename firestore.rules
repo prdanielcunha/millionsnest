@@ -2639,6 +2639,36 @@ service cloud.firestore {
             (request.resource.data.domain == null || (request.resource.data.domain is string && request.resource.data.domain.size() <= 253));
           allow update, delete: if false;
         }
+        // Radar Europa user review snapshots. These are explicitly human drafts, never provider truth.
+        match /radarEuropeReviews/{reviewId} {
+          allow read: if nestAffiliateCanRead(orgId);
+          allow create: if nestAffiliateCanEdit(orgId) &&
+            nestAffiliateTenantCreate(orgId) &&
+            nestAffiliateNoSecretFields(request.resource.data) &&
+            request.resource.data.keys().hasOnly(['id','organizationId','actorId','createdAt','offerKey','assessmentJson','version','source']) &&
+            request.resource.data.id == reviewId &&
+            request.resource.data.actorId == request.auth.uid &&
+            request.resource.data.source == 'HUMAN_DRAFT' &&
+            request.resource.data.version == 'europa-1.0' &&
+            request.resource.data.offerKey is string && request.resource.data.offerKey.size() <= 600 &&
+            request.resource.data.createdAt == request.time &&
+            request.resource.data.assessmentJson is string && request.resource.data.assessmentJson.size() <= 40000;
+          allow update, delete: if false;
+        }
+        match /radarEuropeProjects/{projectId} {
+          allow read: if nestAffiliateCanRead(orgId);
+          allow create: if nestAffiliateCanEdit(orgId) &&
+            nestAffiliateTenantCreate(orgId) &&
+            nestAffiliateNoSecretFields(request.resource.data) &&
+            request.resource.data.keys().hasOnly(['id','organizationId','actorId','createdAt','draftJson','source']) &&
+            request.resource.data.id == projectId &&
+            request.resource.data.actorId == request.auth.uid &&
+            request.resource.data.source == 'HUMAN_DRAFT' &&
+            request.resource.data.createdAt == request.time &&
+            request.resource.data.draftJson is string && request.resource.data.draftJson.size() <= 24000;
+          allow update, delete: if false;
+        }
+
         match /radarEuropeQueries/{queryId} {
           allow read: if nestAffiliateCanRead(orgId);
           allow create, update, delete: if false;
