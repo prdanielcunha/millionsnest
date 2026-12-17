@@ -3499,7 +3499,7 @@ service cloud.firestore {
             request.resource.data.note is string && request.resource.data.note.size() <= 2000 &&
             request.resource.data.observedAt is string && request.resource.data.observedAt.size() <= 40 &&
             (request.resource.data.euReach == null || (request.resource.data.euReach is int && request.resource.data.euReach >= 0)) &&
-            (request.resource.data.price == null || (request.resource.data.price is number && request.resource.data.price >= 0)) &&
+            (request.resource.data.price == null || ((request.resource.data.price is int || request.resource.data.price is float) && request.resource.data.price >= 0)) &&
             (request.resource.data.currency == null || request.resource.data.currency in ['EUR','BRL','USD','GBP']) &&
             (request.resource.data.domain == null || (request.resource.data.domain is string && request.resource.data.domain.size() <= 253));
           allow update, delete: if false;
