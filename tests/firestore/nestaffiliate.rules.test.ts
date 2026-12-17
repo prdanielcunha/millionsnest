@@ -562,3 +562,33 @@ test('Radar review snapshots and project drafts are tenant-scoped and immutable'
   await assertFails(setDoc(doc(viewer,prefix+name+'/forged'),{...data,id:'forged',actorId:'viewer-a'}));
  }
 });
+
+
+test('Global Cash First drafts are tenant-bound immutable human records, with author or admin archive only', async () => {
+ const editor=env.authenticatedContext('editor-a').firestore();
+ const viewer=env.authenticatedContext('viewer-a').firestore();
+ const foreign=env.authenticatedContext('editor-b').firestore();
+ const admin=env.authenticatedContext('admin-a').firestore();
+ const noEntitlement=env.authenticatedContext('editor-c').firestore();
+ const path='organizations/org-a/products/nestaffiliate/globalResearchDrafts/';
+ const draft=(id:string)=>({id,organizationId:'org-a',actorId:'editor-a',createdAt:serverTimestamp(),kind:'OBSERVATION',destination:'ES',source:'HUMAN_RESEARCH',payloadJson:'{"id":"row1","note":"Public listing, not sales"}',archived:false});
+ const ref=doc(editor,path+'obs:row1');
+ await assertSucceeds(setDoc(ref,draft('obs:row1')));
+ await assertSucceeds(getDoc(doc(viewer,ref.path)));
+ await assertFails(getDoc(doc(foreign,ref.path)));
+ await assertFails(setDoc(doc(viewer,path+'viewer'),{...draft('viewer'),actorId:'viewer-a'}));
+ await assertFails(setDoc(doc(noEntitlement,'organizations/org-c/products/nestaffiliate/globalResearchDrafts/no-app'),{...draft('no-app'),organizationId:'org-c',actorId:'editor-c'}));
+ await assertFails(setDoc(doc(editor,path+'wrong-tenant'),{...draft('wrong-tenant'),organizationId:'org-b'}));
+ await assertFails(setDoc(doc(editor,path+'wrong-actor'),{...draft('wrong-actor'),actorId:'owner-a'}));
+ await assertFails(setDoc(doc(editor,path+'provider'),{...draft('provider'),source:'META_VERIFIED'}));
+ await assertFails(setDoc(doc(editor,path+'paid'),{...draft('paid'),paidLaunchAllowed:true}));
+ await assertFails(setDoc(doc(editor,path+'oversize'),{...draft('oversize'),payloadJson:'x'.repeat(50001)}));
+ await assertFails(updateDoc(ref,{payloadJson:'{"changed":true}'}));
+ await assertFails(deleteDoc(ref));
+ await assertFails(updateDoc(doc(viewer,ref.path),{archived:true,archivedBy:'viewer-a',archivedAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(doc(admin,ref.path),{archived:true,archivedBy:'admin-a',archivedAt:serverTimestamp()}));
+ await assertFails(updateDoc(ref,{archived:false}));
+ const concept=doc(editor,path+'concept:one');
+ await assertSucceeds(setDoc(concept,{...draft('concept:one'),kind:'CONCEPT'}));
+ await assertSucceeds(updateDoc(concept,{archived:true,archivedBy:'editor-a',archivedAt:serverTimestamp()}));
+});
