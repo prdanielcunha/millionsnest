@@ -9,6 +9,8 @@ on:
       - "tests/firestore/nestaffiliate.rules.test.ts"
       - ".github/workflows/nestaffiliate-rules-qa.yml"
       - "server.ts"
+      - "src/server/services/NestAffiliateEuropeRadar.ts"
+      - "scripts/test-nestaffiliate-europe-radar.ts"
       - "src/server/services/NestAffiliateReferenceMediaService.ts"
       - "scripts/test_nestaffiliate_reference_media.ts"
       - "src/server/services/NestAffiliateRetryAfterPolicy.ts"
@@ -20,6 +22,8 @@ on:
       - "firebase.rules-test.json"
       - "tests/firestore/nestaffiliate.rules.test.ts"
       - "server.ts"
+      - "src/server/services/NestAffiliateEuropeRadar.ts"
+      - "scripts/test-nestaffiliate-europe-radar.ts"
       - "src/server/services/NestAffiliateReferenceMediaService.ts"
       - "src/server/services/NestAffiliateRetryAfterPolicy.ts"
       - "scripts/test_nestaffiliate_reference_media.ts"
@@ -54,6 +58,8 @@ jobs:
         run: npx tsx --test scripts/test_nestaffiliate_reference_media.ts
       - name: Validate Mercado Livre source rate-limit contract
         run: npx tsx --test scripts/test_nestaffiliate_retry_after.ts
+      - name: Radar Europe provider fixture contract
+        run: npx tsx scripts/test-nestaffiliate-europe-radar.ts
       - name: Test NestAffiliate Firestore boundary
         run: >-
           npx firebase emulators:exec
