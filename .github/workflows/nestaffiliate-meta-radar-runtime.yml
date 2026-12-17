@@ -1,0 +1,177 @@
+name: NestAffiliate Meta Radar runtime activation
+on:
+  push:
+    branches: [production]
+    paths: [.github/workflows/nestaffiliate-meta-radar-runtime.yml]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: millionsnest-cloudrun-private
+  cancel-in-progress: false
+env:
+  PROJECT_ID: millionsnest
+  REGION: us-central1
+  SERVICE: millionsnest-api
+  EXPECTED_BACKEND_SHA: 3346bc32f0ce8629b8a850ec854d39d4cb2b0f3a
+  META_SECRET_VERSION: '1'
+  # Exact pre-authorized organization digest; no tenant ID or secret is stored in Git.
+  META_ORG_DIGEST: c9836fff04b509d97dcc1739a39e071475f3a3adf83f527bc70374ed4f557486
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Authenticate through existing production deployer WIF
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/mn-prod-github/providers/github
+          service_account: mn-web-deployer@millionsnest.iam.gserviceaccount.com
+      - name: Require exact serving backend and verified secret version
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gcloud secrets versions describe "$META_SECRET_VERSION" --secret=meta-ad-library-token --project "$PROJECT_ID" --format='value(state)')" = ENABLED
+          gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format=json > /tmp/meta-service-before.json
+          python3 - <<'PY'
+          import json,os
+          x=json.load(open('/tmp/meta-service-before.json'))
+          s=x['status']
+          serving=[t for t in s.get('traffic',[]) if t.get('percent')==100]
+          assert len(serving)==1 and serving[0]['revisionName']==s['latestReadyRevisionName']==s['latestCreatedRevisionName']
+          assert x['spec']['template']['spec']['serviceAccountName']=='mn-hub-runtime@millionsnest.iam.gserviceaccount.com'
+          assert x['spec']['template']['spec']['containers'][0]['image'].endswith(':'+os.environ['EXPECTED_BACKEND_SHA'])
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              f.write('META_PREVIOUS_REVISION='+serving[0]['revisionName']+'\n')
+              f.write('META_CANDIDATE_REVISION='+os.environ['SERVICE']+'-meta'+os.environ['GITHUB_RUN_ID']+'\n')
+              f.write('META_CANDIDATE_TAG=metaradar-'+os.environ['GITHUB_RUN_ID']+'\n')
+          print('META_BACKEND_IMAGE_AND_SERVING_REVISION_VERIFIED')
+          PY
+      - name: Resolve only the pre-authorized entitled tenant without logging identifiers
+        shell: bash
+        env:
+          SIGNAL_ORG: ${{ vars.NESTAFFILIATE_SIGNAL_ORG_ID }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,hashlib,subprocess,urllib.request,urllib.parse
+          expected=os.environ['META_ORG_DIGEST']
+          token=subprocess.check_output(['gcloud','auth','print-access-token'],stderr=subprocess.DEVNULL).decode().strip()
+          base='https://firestore.googleapis.com/v1/projects/millionsnest/databases/(default)/documents'
+          def call(url,body=None):
+              req=urllib.request.Request(url,data=json.dumps(body).encode() if body is not None else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=20) as response:
+                  content=response.read(1000001)
+              if len(content)>1000000: raise ValueError('response too large')
+              return json.loads(content)
+          def matches(value):
+              return bool(value) and hashlib.sha256(value.encode()).hexdigest()==expected
+          def active(doc):
+              app=doc.get('fields',{}).get('apps',{}).get('mapValue',{}).get('fields',{}).get('nestaffiliate',{})
+              if app.get('booleanValue') is True: return True
+              f=app.get('mapValue',{}).get('fields',{})
+              return f.get('enabled',{}).get('booleanValue') is True or str(f.get('status',{}).get('stringValue','')).lower() in ('active','trialing')
+          try:
+              org=os.getenv('SIGNAL_ORG','').strip()
+              if org:
+                  if not matches(org): raise ValueError('wrong variable')
+                  doc=call(base+'/organizations/'+urllib.parse.quote(org,safe='')+'?mask.fieldPaths=apps.nestaffiliate')
+                  if not active(doc): raise ValueError('not entitled')
+              else:
+                  found=None
+                  for field,value in [('apps.nestaffiliate.enabled',{'booleanValue':True}),('apps.nestaffiliate',{'booleanValue':True}),('apps.nestaffiliate.status',{'stringValue':'active'}),('apps.nestaffiliate.status',{'stringValue':'trialing'})]:
+                      request={'structuredQuery':{'from':[{'collectionId':'organizations'}],'select':{'fields':[{'fieldPath':'apps.nestaffiliate'}]},'where':{'fieldFilter':{'field':{'fieldPath':field},'op':'EQUAL','value':value}},'limit':100}}
+                      for row in call(base+':runQuery',request):
+                          doc=row.get('document',{})
+                          oid=doc.get('name','').split('/')[-1]
+                          if matches(oid) and active(doc): found=oid; break
+                      if found: break
+                  org=found
+              if not org or not matches(org) or not org.isalnum(): raise ValueError('allowlist unavailable')
+          except Exception:
+              print('META_AUTHORIZED_TENANT_NOT_CONFIRMED; previous service preserved')
+              raise SystemExit(1)
+          print('::add-mask::'+org)
+          with open(os.environ['GITHUB_ENV'],'a') as f: f.write('META_RADAR_ORG_ID='+org+'\n')
+          print('META_EXACT_TENANT_ENTITLEMENT_CONFIRMED')
+          PY
+      - name: Create a no-traffic candidate with only the dedicated Meta configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud run revisions describe "$META_PREVIOUS_REVISION" --project "$PROJECT_ID" --region "$REGION" --format=json > /tmp/meta-revision-before.json
+          gcloud run services update "$SERVICE" --project "$PROJECT_ID" --region "$REGION" \
+            --revision-suffix="meta${GITHUB_RUN_ID}" --no-traffic --tag "$META_CANDIDATE_TAG" \
+            --update-env-vars "META_AD_LIBRARY_ENABLED=true,META_GRAPH_VERSION=v27.0,META_AD_LIBRARY_ORGANIZATION_ID=$META_RADAR_ORG_ID,META_AD_LIBRARY_MAX_QUERIES_PER_DAY=20,META_AD_LIBRARY_MAX_PAGES_PER_QUERY=2" \
+            --update-secrets "META_AD_LIBRARY_TOKEN=meta-ad-library-token:$META_SECRET_VERSION" --quiet
+          gcloud run revisions describe "$META_CANDIDATE_REVISION" --project "$PROJECT_ID" --region "$REGION" --format=json > /tmp/meta-revision-after.json
+          gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format=json > /tmp/meta-service-candidate.json
+      - name: Verify preserved config, exact secret reference and candidate authorization
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os
+          old=json.load(open('/tmp/meta-revision-before.json'))
+          new=json.load(open('/tmp/meta-revision-after.json'))
+          svc=json.load(open('/tmp/meta-service-candidate.json'))
+          assert any(c.get('type')=='Ready' and c.get('status')=='True' for c in new['status']['conditions'])
+          a=old['spec'];b=new['spec']
+          ae={e['name']:e for e in a['containers'][0].pop('env',[])}
+          be={e['name']:e for e in b['containers'][0].pop('env',[])}
+          expected={'META_AD_LIBRARY_ENABLED':'true','META_GRAPH_VERSION':'v27.0','META_AD_LIBRARY_ORGANIZATION_ID':os.environ['META_RADAR_ORG_ID'],'META_AD_LIBRARY_MAX_QUERIES_PER_DAY':'20','META_AD_LIBRARY_MAX_PAGES_PER_QUERY':'2'}
+          for k,v in expected.items(): assert be.get(k,{}).get('value')==v
+          ref=be['META_AD_LIBRARY_TOKEN']['valueFrom']['secretKeyRef']
+          assert ref['name']=='meta-ad-library-token' and str(ref['key'])==os.environ['META_SECRET_VERSION']
+          keys=set(expected)|{'META_AD_LIBRARY_TOKEN'}
+          assert {k:v for k,v in ae.items() if k not in keys}=={k:v for k,v in be.items() if k not in keys}
+          assert a==b
+          traffic=svc['status']['traffic']
+          assert any(t.get('percent')==100 and t.get('revisionName')==os.environ['META_PREVIOUS_REVISION'] for t in traffic)
+          url=next(t['url'] for t in traffic if t.get('tag')==os.environ['META_CANDIDATE_TAG'] and t.get('revisionName')==os.environ['META_CANDIDATE_REVISION'])
+          assert url.startswith('https://') and url.endswith('.run.app')
+          with open(os.environ['GITHUB_ENV'],'a') as f:f.write('META_CANDIDATE_URL='+url+'\n')
+          print('META_REVISION_CONFIG_PRESERVED_AND_SECRET_PINNED')
+          PY
+          code="$(curl --silent --show-error --max-time 30 -o /tmp/meta-auth-smoke.json -w '%{http_code}' "$META_CANDIDATE_URL/api/v1/nestaffiliate/radar/integration/status?organizationId=release-smoke")"
+          test "$code" = 401
+          python3 -c 'import json; assert json.load(open("/tmp/meta-auth-smoke.json"))["error"]=="UNAUTHENTICATED"'
+          curl --fail --silent --show-error --max-time 30 "$META_CANDIDATE_URL/api/v1/billing/products" -o /tmp/meta-billing-smoke.json
+          python3 -c 'import json; assert isinstance(json.load(open("/tmp/meta-billing-smoke.json"))["plans"],list)'
+          code="$(curl --silent --show-error --max-time 30 -o /tmp/meta-post-smoke.json -w '%{http_code}' -H 'Content-Type: application/json' --data '{"organizationId":"release-smoke","country":"ES","term":"recetas"}' "$META_CANDIDATE_URL/api/v1/nestaffiliate/radar/integration/test")"
+          test "$code" = 401
+          python3 -c 'import json; assert json.load(open("/tmp/meta-post-smoke.json"))["error"]=="UNAUTHENTICATED"'
+          echo META_CANDIDATE_AUTH_AND_EXISTING_BILLING_SMOKE_OK
+      - name: Promote the exact verified revision and confirm protected public route
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format=json > /tmp/meta-before-promotion.json
+          python3 -c 'import os,json;x=json.load(open("/tmp/meta-before-promotion.json"));assert any(t.get("percent")==100 and t.get("revisionName")==os.environ["META_PREVIOUS_REVISION"] for t in x["status"]["traffic"]);assert x["status"]["latestReadyRevisionName"]==os.environ["META_CANDIDATE_REVISION"]'
+          gcloud run services update-traffic "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --to-revisions="$META_CANDIDATE_REVISION=100" --quiet
+          echo META_TRAFFIC_PROMOTED=true >> "$GITHUB_ENV"
+          gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format=json > /tmp/meta-final.json
+          python3 -c 'import json,os;x=json.load(open("/tmp/meta-final.json"));assert any(t.get("percent")==100 and t.get("revisionName")==os.environ["META_CANDIDATE_REVISION"] for t in x["status"]["traffic"])'
+          code="$(curl --silent --show-error --max-time 30 -o /tmp/meta-live-smoke.json -w '%{http_code}' 'https://www.millionsnest.com/api/v1/nestaffiliate/radar/integration/status?organizationId=release-smoke')"
+          test "$code" = 401
+          python3 -c 'import json; assert json.load(open("/tmp/meta-live-smoke.json"))["error"]=="UNAUTHENTICATED"'
+          echo META_RUNTIME_ACTIVATED_EXACT_REVISION
+      - name: Roll back only if promotion occurred and remove temporary tag
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          if [ "${META_TRAFFIC_PROMOTED:-}" = true ] && [ "$JOB_STATUS" != success ]; then
+            gcloud run services update-traffic "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --to-revisions="$META_PREVIOUS_REVISION=100" --quiet
+            echo META_PREVIOUS_TRAFFIC_RESTORED
+          fi
+          if [ -n "${META_CANDIDATE_TAG:-}" ]; then
+            gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format=json > /tmp/meta-cleanup.json
+            if python3 -c 'import json,os; x=json.load(open("/tmp/meta-cleanup.json"));raise SystemExit(0 if any(t.get("tag")==os.environ["META_CANDIDATE_TAG"] for t in x["status"]["traffic"]) else 1)'; then
+              gcloud run services update-traffic "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --remove-tags "$META_CANDIDATE_TAG" --quiet
+            fi
+          fi
+          rm -f /tmp/meta-*.json
