@@ -1,5 +1,7 @@
 # MillionsNest - Agent Operational Manual
 
+Para retomar o projeto, consulte [docs/HANDOFF.md](docs/HANDOFF.md). As regras existentes continuam canônicas.
+
 ## Project Purpose
 MillionsNest atua como o sistema operacional e hub central do ecossistema, incluindo Auth Central, Billing Central, Organization Central e App Launcher para aplicativos parceiros (como MusicScale e NestFinance).
 
