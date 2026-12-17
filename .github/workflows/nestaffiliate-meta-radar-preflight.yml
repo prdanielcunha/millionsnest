@@ -1,0 +1,95 @@
+name: NestAffiliate Meta Radar isolated preflight
+on:
+  push:
+    branches: [production]
+    paths: [.github/workflows/nestaffiliate-meta-radar-preflight.yml]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: nestaffiliate-meta-radar-preflight
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Authenticate using existing MillionsNest production WIF
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/mn-prod-github/providers/github
+          service_account: mn-infra-admin@millionsnest.iam.gserviceaccount.com
+      - name: Verify dedicated secret and serving runtime metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          project=millionsnest
+          secret=meta-ad-library-token
+          version="$(gcloud secrets versions list "$secret" --project "$project" --filter='state=ENABLED' --sort-by='~createTime' --limit=1 --format='value(name)')"
+          version="${version##*/}"
+          [[ "$version" =~ ^[0-9]+$ ]]
+          runtime="$(gcloud run services describe millionsnest-api --project "$project" --region us-central1 --format='value(spec.template.spec.serviceAccountName)')"
+          test "$runtime" = mn-hub-runtime@millionsnest.iam.gserviceaccount.com
+          echo "META_SECRET_ENABLED_VERSION=$version"
+          echo "META_RUNTIME_IDENTITY_VERIFIED=true"
+          echo "META_SECRET_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify access and official Graph API response without exposing secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess, urllib.request, urllib.parse, urllib.error
+          version=os.environ['META_SECRET_VERSION']
+          proc=subprocess.run(['gcloud','secrets','versions','access',version,'--secret=meta-ad-library-token','--project=millionsnest'], stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=False)
+          if proc.returncode:
+              print('META_PREFLIGHT_TOKEN_ACCESS_UNAVAILABLE')
+              raise SystemExit(1)
+          token=proc.stdout.decode().strip()
+          if not token or len(token)>8192 or any(ord(c)<33 or ord(c)>126 for c in token):
+              print('META_PREFLIGHT_SECRET_FORMAT_INVALID')
+              raise SystemExit(1)
+          fields='id,page_id,page_name,ad_delivery_start_time,ad_delivery_stop_time,ad_creative_bodies,ad_creative_link_titles,ad_creative_link_descriptions,publisher_platforms,languages,eu_total_reach'
+          for country, term in [('ES','recetas'),('PT','receitas')]:
+              query=urllib.parse.urlencode({'ad_type':'ALL','ad_active_status':'ACTIVE','ad_reached_countries':json.dumps([country]),'search_terms':term,'fields':fields,'limit':'10'})
+              req=urllib.request.Request('https://graph.facebook.com/v27.0/ads_archive?'+query,headers={'Authorization':'Bearer '+token,'Accept':'application/json'})
+              class NoRedirect(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self,*args,**kwargs):
+                      return None
+              try:
+                  with urllib.request.build_opener(NoRedirect()).open(req,timeout=20) as resp:
+                      content=resp.read(2000001)
+                  if len(content)>2000000:
+                      raise ValueError('bounded response')
+                  payload=json.loads(content)
+                  rows=payload.get('data')
+                  if not isinstance(rows,list) or payload.get('error'):
+                      raise ValueError('invalid response')
+                  valid=sum(isinstance(a,dict) and isinstance(a.get('id'),str) and a['id'].isdigit() for a in rows)
+                  reach=sum(isinstance(a,dict) and type(a.get('eu_total_reach')) is int and a['eu_total_reach']>=0 for a in rows)
+                  print(f'META_{country}_QUERY_OK rows={len(rows)} valid_ids={valid} numeric_eu_reach={reach} pagination={bool(payload.get("paging",{}).get("next"))}')
+                  if not rows or valid!=len(rows):
+                      raise SystemExit(1)
+              except urllib.error.HTTPError as err:
+                  print(f'META_{country}_HTTP_ERROR={err.code}')
+                  try:
+                      e=json.loads(err.read(100000)).get('error',{})
+                      code=e.get('code'); sub=e.get('error_subcode')
+                      print(f'META_PROVIDER_CODE={code if type(code) is int else "unknown"} SUBCODE={sub if type(sub) is int else "unknown"}')
+                  except Exception:
+                      pass
+                  raise SystemExit(1)
+              except Exception:
+                  print(f'META_{country}_QUERY_INVALID_OR_UNAVAILABLE')
+                  raise SystemExit(1)
+          print('META_ES_PT_DIRECT_GRAPH_PREFLIGHT_OK')
+          PY
+      - name: Grant only Hub runtime access to the dedicated secret and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud secrets add-iam-policy-binding meta-ad-library-token --project millionsnest \
+            --member='serviceAccount:mn-hub-runtime@millionsnest.iam.gserviceaccount.com' \
+            --role=roles/secretmanager.secretAccessor --condition=None --quiet >/dev/null
+          gcloud secrets get-iam-policy meta-ad-library-token --project millionsnest --format=json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert any(b.get("role")=="roles/secretmanager.secretAccessor" and not b.get("condition") and "serviceAccount:mn-hub-runtime@millionsnest.iam.gserviceaccount.com" in b.get("members",[]) for b in d.get("bindings",[])); print("META_SECRET_EXACT_RUNTIME_ACCESS_CONFIRMED")'
+          echo META_PREFLIGHT_COMPLETE_NO_DEPLOY_NO_AD_SPEND
