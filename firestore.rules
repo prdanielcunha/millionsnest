@@ -2615,6 +2615,69 @@ service cloud.firestore {
         allow read: if nestAffiliateCanRead(orgId);
         allow create, update, delete: if false;
 
+        // Radar Europa: append-only manual evidence, no client provider writes.
+        match /radarEuropeEvidence/{evidenceId} {
+          allow read: if nestAffiliateCanRead(orgId);
+          allow create: if nestAffiliateCanEdit(orgId) &&
+            nestAffiliateTenantCreate(orgId) &&
+            nestAffiliateNoSecretFields(request.resource.data) &&
+            request.resource.data.keys().hasOnly(['id','country','adId','advertiser','title','domain','sourceUrl','observedAt','euReach','price','currency','note','source','actorId','organizationId']) &&
+            request.resource.data.id == evidenceId &&
+            request.resource.data.actorId == request.auth.uid &&
+            request.resource.data.source == 'MANUAL' &&
+            request.resource.data.country in ['ES','FR','IT','PT'] &&
+            request.resource.data.adId is string &&
+            request.resource.data.adId.matches('^[0-9]{1,32}$') &&
+            request.resource.data.sourceUrl == 'https://www.facebook.com/ads/library/?id=' + request.resource.data.adId &&
+            request.resource.data.title is string && request.resource.data.title.size() <= 200 &&
+            request.resource.data.advertiser is string && request.resource.data.advertiser.size() <= 200 &&
+            request.resource.data.note is string && request.resource.data.note.size() <= 2000 &&
+            request.resource.data.observedAt is string && request.resource.data.observedAt.size() <= 40 &&
+            (request.resource.data.euReach == null || (request.resource.data.euReach is int && request.resource.data.euReach >= 0)) &&
+            (request.resource.data.price == null || ((request.resource.data.price is int || request.resource.data.price is float) && request.resource.data.price >= 0)) &&
+            (request.resource.data.currency == null || request.resource.data.currency in ['EUR','BRL','USD','GBP']) &&
+            (request.resource.data.domain == null || (request.resource.data.domain is string && request.resource.data.domain.size() <= 253));
+          allow update, delete: if false;
+        }
+        // Radar Europa user review snapshots. These are explicitly human drafts, never provider truth.
+        match /radarEuropeReviews/{reviewId} {
+          allow read: if nestAffiliateCanRead(orgId);
+          allow create: if nestAffiliateCanEdit(orgId) &&
+            nestAffiliateTenantCreate(orgId) &&
+            nestAffiliateNoSecretFields(request.resource.data) &&
+            request.resource.data.keys().hasOnly(['id','organizationId','actorId','createdAt','offerKey','assessmentJson','version','source']) &&
+            request.resource.data.id == reviewId &&
+            request.resource.data.actorId == request.auth.uid &&
+            request.resource.data.source == 'HUMAN_DRAFT' &&
+            request.resource.data.version == 'europa-1.0' &&
+            request.resource.data.offerKey is string && request.resource.data.offerKey.size() <= 600 &&
+            request.resource.data.createdAt == request.time &&
+            request.resource.data.assessmentJson is string && request.resource.data.assessmentJson.size() <= 40000;
+          allow update, delete: if false;
+        }
+        match /radarEuropeProjects/{projectId} {
+          allow read: if nestAffiliateCanRead(orgId);
+          allow create: if nestAffiliateCanEdit(orgId) &&
+            nestAffiliateTenantCreate(orgId) &&
+            nestAffiliateNoSecretFields(request.resource.data) &&
+            request.resource.data.keys().hasOnly(['id','organizationId','actorId','createdAt','draftJson','source']) &&
+            request.resource.data.id == projectId &&
+            request.resource.data.actorId == request.auth.uid &&
+            request.resource.data.source == 'HUMAN_DRAFT' &&
+            request.resource.data.createdAt == request.time &&
+            request.resource.data.draftJson is string && request.resource.data.draftJson.size() <= 24000;
+          allow update, delete: if false;
+        }
+
+        match /radarEuropeQueries/{queryId} {
+          allow read: if nestAffiliateCanRead(orgId);
+          allow create, update, delete: if false;
+        }
+        match /radarEuropeMetaObservations/{observationId} {
+          allow read: if nestAffiliateCanRead(orgId);
+          allow create, update, delete: if false;
+        }
+
         match /providerConnections/{connectionId} {
           // Credentials and tokens remain backend/secret-store only.
           allow read: if nestAffiliateCanAdmin(orgId);
