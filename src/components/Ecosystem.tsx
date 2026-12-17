@@ -1,5 +1,7 @@
+import { LumeviaShowcase } from "./LumeviaShowcase.js";
 import { motion } from "framer-motion";
-import { ArrowUpRight, BarChart3, Network, Route, Sparkles, UsersRound } from "lucide-react";
+import { AuthenticDashboard } from "./MusicScaleAuthenticPreview.js";
+import { ArrowUpRight, BarChart3, Network, Route, Sparkles, LogIn } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ECOSYSTEM_APPS, getPublicProductApps, type EcosystemApp } from "../lib/apps.js";
@@ -9,53 +11,14 @@ function ProductIcon({ app }: { app: EcosystemApp }) {
   if (app.iconAsset) {
     return <img src={app.iconAsset} alt="" aria-hidden="true" draggable={false} className="h-7 w-7 object-contain" />;
   }
-  if (app.id === "nestjourney") return <Route className="h-5 w-5" />;
-  return <img src="/brand/musicscale/v1/mark-192.png" alt="" aria-hidden="true" className="h-6 w-6 object-contain" />;
+  if (app.id === "musicscale") return <img src="/brand/musicscale/v1/mark-192.png" alt="" aria-hidden="true" className="h-8 w-8 object-contain" />;
+  return <Route className="h-5 w-5" aria-hidden="true" />;
 }
 
 function ProductPreview({ appId }: { appId: string }) {
   const { t } = useTranslation(["landing"]);
 
-  if (appId === "musicscale") {
-    return (
-      <div className="grid h-full min-h-[250px] grid-rows-[auto_1fr] overflow-hidden rounded-[22px] border border-white/[0.07] bg-[#06090E]">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#66A8FF]" />
-            <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#728093]">MusicScale</span>
-          </div>
-          <span className="rounded-md border border-emerald-400/15 bg-emerald-400/[0.055] px-2 py-1 text-[8px] font-bold uppercase tracking-wider text-emerald-300">{t("eco_preview_ready")}</span>
-        </div>
-        <div className="grid gap-2 p-3 sm:grid-cols-[.42fr_.58fr]">
-          <div className="space-y-2">
-            {[t("eco_preview_service"), t("eco_preview_repertoire"), t("eco_preview_team")].map((label, index) => (
-              <div key={label} className={`rounded-xl border p-3 ${index === 0 ? "border-[#2B85EB]/20 bg-[#2B85EB]/[0.08]" : "border-white/[0.05] bg-white/[0.018]"}`}>
-                <p className="text-[9px] font-semibold text-[#A9B3C1]">{label}</p>
-                <div className="mt-2 h-1.5 rounded-full bg-white/[0.06]">
-                  <div className={`h-full rounded-full ${index === 0 ? "w-4/5 bg-[#66A8FF]/70" : index === 1 ? "w-3/5 bg-white/15" : "w-2/3 bg-white/15"}`} />
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.018] p-3">
-            <div className="flex items-center justify-between">
-              <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#697484]">{t("eco_preview_next_scale")}</p>
-              <UsersRound className="h-3.5 w-3.5 text-[#66A8FF]" />
-            </div>
-            <div className="mt-5 space-y-2">
-              {[82, 64, 72, 48].map((width, index) => (
-                <div key={index} className="flex items-center gap-2 rounded-lg border border-white/[0.045] bg-black/20 p-2">
-                  <span className="h-5 w-5 rounded-md bg-white/[0.05]" />
-                  <span className="h-1.5 rounded-full bg-white/10" style={{ width: `${width}%` }} />
-                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-300/80" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (appId === "musicscale") { return <AuthenticDashboard/>; }
 
   const Icon = appId === "nestfinance" ? BarChart3 : Route;
   const app = ECOSYSTEM_APPS.find(product => product.id === appId);
@@ -127,15 +90,10 @@ export function Ecosystem() {
         </div>
 
         {activeProduct && (
-          <motion.button
-            type="button"
+          <motion.article
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            onClick={() => {
-              if (activeProduct.id === "musicscale") trackHomeMusicScaleInterest("ecosystem_live");
-              if (activeProduct.landingRoute) navigate(activeProduct.landingRoute);
-            }}
             className="group relative mt-8 w-full overflow-hidden rounded-[30px] border border-[#2B85EB]/25 bg-[#0A1019] p-4 text-left shadow-[0_35px_90px_rgba(0,0,0,0.28)] transition hover:border-[#2B85EB]/45 sm:p-5"
           >
             <div className="absolute right-[-10%] top-[-30%] h-96 w-96 rounded-full bg-[#2B85EB]/15 blur-[110px]" />
@@ -161,8 +119,9 @@ export function Ecosystem() {
                     ))}
                   </div>
                   <div className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-[#CFE3FF]">
-                    {t("flagship_cta")} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    <button type="button" onClick={() => { if (activeProduct.id === "musicscale") trackHomeMusicScaleInterest("ecosystem_live"); if (activeProduct.landingRoute) navigate(activeProduct.landingRoute); }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#E9E2FF] px-4 py-3 text-sm font-semibold text-[#1C1245] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{t("flagship_cta")} <ArrowUpRight className="h-4 w-4" aria-hidden="true"/></button>
                   </div>
+                  {activeProduct.id === "musicscale" && <div className="mt-2"><a href="/apps/musicscale/launch" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#A99BFF]/30 bg-[#A99BFF]/[0.06] px-4 py-3 text-sm font-semibold text-[#E1D8FF] transition hover:border-[#A99BFF]/70 hover:bg-[#A99BFF]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><LogIn className="h-4 w-4" aria-hidden="true"/>{t("access_musicscale")}</a><p className="mt-2 text-sm leading-relaxed text-[#BAC4D3]">{t("access_music_hint")}</p></div>}
                 </div>
               </div>
 
@@ -170,8 +129,10 @@ export function Ecosystem() {
                 <ProductPreview appId={activeProduct.id} />
               </div>
             </div>
-          </motion.button>
+          </motion.article>
         )}
+
+        <LumeviaShowcase />
 
         {activeProducts.filter(app => app.id !== activeProduct?.id).map(app => (
           <a key={app.id} href={app.landingRoute || app.url} className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-[#101827] p-5 hover:border-[#6EAFFF]/50">

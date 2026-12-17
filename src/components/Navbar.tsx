@@ -21,7 +21,7 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const navigate = useNavigate();
-  const { t } = useTranslation(['common']);
+  const { t } = useTranslation(['common', 'landing']);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -266,13 +266,14 @@ export function Navbar() {
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-8">
+        <nav className="hidden lg:flex items-center gap-4 xl:gap-7">
           {!user && (
             <>
               <Link to="/musicscale" onClick={() => trackHomeMusicScaleInterest('nav_product')} className="text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('common:nav_musicscale', 'MusicScale')}</Link>
-              <a href="/#principios" className="text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('common:nav_features', 'Por que MillionsNest')}</a>
+              <a href="https://lumevia.millionsnest.com/?utm_source=millionsnest&amp;utm_medium=referral&amp;utm_content=nav" className="whitespace-nowrap text-sm font-medium text-[#E4CA9E] hover:text-white transition-colors">Lumévia Studio</a>
+              <a href="/#principios" className="hidden xl:inline text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('common:nav_features', 'Por que MillionsNest')}</a>
               <a href="/#ecossistema" className="text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('common:nav_ecosystem', 'Ecossistema')}</a>
-              <a href="/musicscale#pricing-section" onClick={() => trackHomeMusicScaleInterest('nav_pricing')} className="text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('common:nav_pricing', 'Planos')}</a>
+              <a href="/musicscale#pricing-section" onClick={() => trackHomeMusicScaleInterest('nav_pricing')} className="text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('landing:portfolio_music_plans')}</a>
             </>
           )}
           {user && (
@@ -328,9 +329,9 @@ export function Navbar() {
             </div>
           ) : (
             <>
-              <Link id="nav-login-desktop" to="/login" aria-label={t('common:login', 'Entrar')} className="text-sm font-semibold text-white px-5 py-2 rounded-lg bg-[#2B85EB]/10 border border-[#2B85EB]/30 hover:bg-[#2B85EB]/20 transition-all focus-visible:ring-2 focus-visible:ring-[#2B85EB] flex items-center gap-2 min-h-[40px]">
+              <Link id="nav-login-desktop" to="/login" aria-label={t('landing:access_my_apps')} className="text-sm font-semibold text-white px-5 py-2 rounded-lg bg-[#2B85EB]/10 border border-[#2B85EB]/30 hover:bg-[#2B85EB]/20 transition-all focus-visible:ring-2 focus-visible:ring-[#2B85EB] flex items-center gap-2 min-h-[40px]">
                 <LogIn className="w-4 h-4" />
-                {t('common:login', 'Entrar')}
+                {t('landing:access_my_apps')}
               </Link>
               <button onClick={() => {
                 trackHomeMusicScaleInterest('nav_trial');
@@ -393,9 +394,11 @@ export function Navbar() {
             {!user && (
               <>
                 <Link to="/musicscale" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_musicscale', 'MusicScale')}</Link>
+                <a href="https://lumevia.millionsnest.com/?utm_source=millionsnest&amp;utm_medium=referral&amp;utm_content=nav" className="text-lg font-medium text-[#E4CA9E]" onClick={() => setMobileMenuOpen(false)}>Lumévia Studio</a>
                 <a href="/#principios" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_features', 'Por que MillionsNest')}</a>
                 <a href="/#ecossistema" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_ecosystem', 'Ecossistema')}</a>
-                <a href="/musicscale#pricing-section" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_pricing', 'Planos')}</a>
+                <Link to="/login" className="flex min-h-12 items-center gap-3 rounded-xl border border-[#A99BFF]/25 bg-[#A99BFF]/10 px-4 py-3 text-base font-semibold text-[#E1D8FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9BCFF]" onClick={() => setMobileMenuOpen(false)}><LayoutGrid className="h-5 w-5" aria-hidden="true"/>{t('landing:access_my_apps')}</Link>
+                <a href="/musicscale#pricing-section" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('landing:portfolio_music_plans')}</a>
                 <hr className="border-white/10 my-2" />
               </>
             )}
