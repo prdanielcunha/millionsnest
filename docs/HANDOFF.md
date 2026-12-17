@@ -2,6 +2,8 @@
 
 Retrato documental de 17/12/2026. O [README](../README.md) e os documentos do produto continuam canônicos. Este guia não certifica publicação em produção nem completa lacunas sem fonte.
 
+Para navegar entre os projetos públicos, consulte o [índice de continuidade](PROJECT_CONTINUITY_INDEX.md).
+
 ## Produto e limites
 Autoridade do ecossistema para identidade, organizações, membros, RBAC, entitlements, cobrança e acesso a produtos. Frontend Vite e servidor Node; não implemente uma segunda fonte de sessão, catálogo ou cobrança em um app satélite.
 
