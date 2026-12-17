@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {archiveUrl,normalizeArchiveAd,parseRadarSearch,providerError,readArchivePage} from '../src/server/services/NestAffiliateEuropeRadar.js';
+import {RadarError,retryRadarPage,retryDelay,archiveUrl,normalizeArchiveAd,parseRadarSearch,providerError,readArchivePage} from '../src/server/services/NestAffiliateEuropeRadar.js';
 const s=parseRadarSearch({country:'ES',term:'recetario digital',status:'ALL',from:'2026-11-01'});
 assert.equal(s.country,'ES');
 assert.throws(()=>parseRadarSearch({country:'BR',term:'x'}));
@@ -20,6 +20,13 @@ async function run(){
  const page=await readArchivePage(s,'v27.0','dummy-token',undefined,fixtureFetch);
  assert.equal(page.next,'opaque');assert.equal(page.rows[0]?.euReach,0);assert.ok(!JSON.stringify(page).includes('secret'));
  await assert.rejects(readArchivePage(s,'v27.0','dummy-token',undefined,async()=>new Response(JSON.stringify({error:{code:190,message:'secret'}}),{status:400})),/META_TOKEN_INVALID_OR_EXPIRED/);
+ assert.equal(retryDelay('2',0),2000);
+ let attempts=0;const delays:number[]=[];
+ const ok=await retryRadarPage(async()=>{if(++attempts===1)throw new RadarError('META_RATE_LIMITED',429,1200);return 'ok';},undefined,async ms=>{delays.push(ms)},()=>0);
+ assert.equal(ok,'ok');assert.deepEqual(delays,[1200]);
+ attempts=0;
+ await assert.rejects(retryRadarPage(async()=>{attempts++;throw new RadarError('META_RATE_LIMITED',429,10000);},undefined,async()=>{},()=>0),/META_RATE_LIMITED/);
+ assert.equal(attempts,1);
  console.log('Radar Europe adapter fixture assertions passed; no live Meta requests.');
 }
 void run().catch(e=>{console.error(e);process.exitCode=1});
