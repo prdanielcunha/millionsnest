@@ -127,6 +127,16 @@ assertCondition('28. bootstrap não cria campos proibidos (plan, products, appsA
 
 assertCondition('28b. organização pessoal nasce marcada para completar o perfil no MusicScale', bootstrapStr.includes("onboardingState: 'pending_profile'"));
 
+const createOrganizationBlock = bootstrapStr.slice(bootstrapStr.indexOf('if (decision.code === BootstrapDecisionCode.CREATE_PERSONAL_ORGANIZATION)'));
+assertCondition('28c. primeiro acesso exige os dois nomes antes de criar a organização',
+  createOrganizationBlock.indexOf("reasonCode: 'ACCOUNT_SETUP_REQUIRED'") > -1 &&
+  createOrganizationBlock.indexOf("reasonCode: 'ACCOUNT_SETUP_REQUIRED'") < createOrganizationBlock.indexOf('t.set(targetOrgRef') &&
+  createOrganizationBlock.includes('!displayName || !organizationName'));
+assertCondition('28d. bootstrap persiste os nomes confirmados sem nome genérico',
+  createOrganizationBlock.includes('name: organizationName') &&
+  createOrganizationBlock.includes('displayName,') &&
+  !createOrganizationBlock.includes('My Workspace'));
+
 assertCondition('29. não existe ...legacyData', !bootstrapStr.includes('...legacyData'));
 assertCondition('30. consultas legadas incluem uid e user_id', bootstrapStr.includes("where('uid', '==', uid)") && bootstrapStr.includes("where('user_id', '==', uid)"));
 

@@ -31,6 +31,7 @@ interface AuthContextType {
   profile: UserProfile | null;
   canonicalContext: any | null;
   loading: boolean;
+  needsAccountSetup: boolean;
   logout: () => Promise<void>;
   switchOrganization: (orgId: string) => Promise<{ success: boolean; activeOrganizationId?: string; error?: string }>;
   switchingOrganizationId: string | null;
@@ -43,6 +44,7 @@ const AuthContext = createContext<AuthContextType>({
   profile: null,
   canonicalContext: null,
   loading: true,
+  needsAccountSetup: false,
   logout: async () => {},
   switchOrganization: async () => ({ success: false }),
   switchingOrganizationId: null,
@@ -62,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   });
   const [loading, setLoading] = useState(true);
+  const [accountSetupUid, setAccountSetupUid] = useState<string | null>(null);
   const [switchingOrganizationId, setSwitchingOrganizationId] = useState<string | null>(null);
   const [organizationSwitchError, setOrganizationSwitchError] = useState<string | null>(null);
 
@@ -194,6 +197,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!isCurrentAuthEvent()) return;
 
       setUser(currentUser);
+      setAccountSetupUid(null);
       
       if (currentUser) {
         // Obter ou criar o perfil do usuário no Firestore
@@ -202,9 +206,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           const userSnap = await withTimeout(getDoc(userRef), 8000, "Firestore timeout loading user");
           if (!isCurrentAuthEvent()) return;
+
+          const existingProfile = userSnap.data() as UserProfile | undefined;
+          const inviteRedirect = sessionStorage.getItem('mn_invite_redirect');
+          const parsedRedirect = parseInvitationRedirectPath(inviteRedirect);
+          // MusicScale can create an identity profile before the user has joined or created a tenant.
+          const hasUnassignedProfile = existingProfile &&
+            (!existingProfile.systemRole || existingProfile.systemRole === 'user') &&
+            !existingProfile.organizationId && !existingProfile.activeOrganizationId &&
+            !existingProfile.primaryOrganizationId && !existingProfile.defaultOrganizationId &&
+            !existingProfile.organizations?.length;
           
-          if (userSnap.exists()) {
-            const userData = userSnap.data() as UserProfile;
+          if (existingProfile && (!hasUnassignedProfile || parsedRedirect.valid)) {
+            const userData = existingProfile;
             let mergeData: any = { lastLoginAt: serverTimestamp() };
             
             try {
@@ -295,9 +309,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               }
             });
           } else {
-            // New user without profile
-            const inviteRedirect = sessionStorage.getItem('mn_invite_redirect');
-            const parsedRedirect = parseInvitationRedirectPath(inviteRedirect);
+            setProfile(null);
+            setCanonicalContext(null);
             
             if (parsedRedirect.valid) {
                 // Let Login/App handle the redirect to /join
@@ -335,6 +348,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
                    const bootstrapAttempt = await runBootstrap();
                    if (!isCurrentAuthEvent()) return;
+
+                   if (bootstrapAttempt.response.status === 409 && bootstrapAttempt.payload?.reasonCode === 'ACCOUNT_SETUP_REQUIRED') {
+                     setAccountSetupUid(currentUser.uid);
+                     setLoading(false);
+                     window.clearTimeout(authRestoreWatchdog);
+                     return;
+                   }
 
                    if (!bootstrapAttempt.response.ok || bootstrapAttempt.payload?.success === false) {
                      throw new Error(
@@ -420,8 +440,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       
       if (isCurrentAuthEvent()) {
-        window.clearTimeout(authRestoreWatchdog);
         setLoading(false);
+        window.clearTimeout(authRestoreWatchdog);
         window.performance?.mark?.('auth_restored');
       }
     });
@@ -465,12 +485,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profile,
     canonicalContext,
     loading,
+    needsAccountSetup: !!user && accountSetupUid === user.uid,
     logout,
     switchOrganization,
     switchingOrganizationId,
     organizationSwitchError,
     clearOrganizationSwitchError,
-  }), [user, profile, canonicalContext, loading, switchingOrganizationId, organizationSwitchError]);
+  }), [user, profile, canonicalContext, loading, accountSetupUid, switchingOrganizationId, organizationSwitchError]);
 
   return (
     <AuthContext.Provider value={contextValue}>
