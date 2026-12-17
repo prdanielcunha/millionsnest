@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {archiveUrl,normalizeArchiveAd,parseRadarSearch,providerError,readArchivePage} from '../src/server/services/NestAffiliateEuropeRadar';
+import {archiveUrl,normalizeArchiveAd,parseRadarSearch,providerError,readArchivePage} from '../src/server/services/NestAffiliateEuropeRadar.js';
 const s=parseRadarSearch({country:'ES',term:'recetario digital',status:'ALL',from:'2026-11-01'});
 assert.equal(s.country,'ES');
 assert.throws(()=>parseRadarSearch({country:'BR',term:'x'}));
