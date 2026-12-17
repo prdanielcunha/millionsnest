@@ -1,0 +1,65 @@
+name: Connect commercial release baseline
+on:
+  pull_request:
+    branches: [production, main]
+    paths: ['.github/workflows/connect-commercial-release-baseline.yml']
+  push:
+    branches: [production]
+    paths: ['.github/workflows/connect-commercial-release-baseline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify checkout and existing subscription invariants without charging
+        run: |
+          node --import tsx scripts/test_music_scale_checkout_explicit_plan.ts
+          node --import tsx scripts/test_subscription_canonical_duplicate_guard.ts
+          node --import tsx scripts/test_nestlocal_founders_checkout.ts
+          node --import tsx scripts/test_ecosystem_seven_day_trial.ts
+  baseline:
+    if: github.ref == 'refs/heads/production' && github.event_name != 'pull_request'
+    needs: contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/mn-prod-github/providers/github
+          service_account: mn-web-deployer@millionsnest.iam.gserviceaccount.com
+      - name: Capture production read-only aggregate baseline and public billing fingerprint
+        env:
+          GOOGLE_CLOUD_PROJECT: millionsnest
+          GCLOUD_PROJECT: millionsnest
+          FIREBASE_PROJECT_ID: millionsnest
+          MN_INTEGRITY_AUDIT_READ_ONLY: 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --import tsx scripts/audit_music_data_integrity_readonly.ts
+          node --import tsx scripts/audit_trial_policy_readonly.ts
+          node --input-type=module -e "import {initializeApp,applicationDefault} from 'firebase-admin/app';import {getFirestore} from 'firebase-admin/firestore';if(process.env.MN_INTEGRITY_AUDIT_READ_ONLY!=='true'||process.env.GOOGLE_CLOUD_PROJECT!=='millionsnest')throw Error('SCOPE');initializeApp({credential:applicationDefault(),projectId:'millionsnest'});const s=await getFirestore().collection('scales').count().get();console.log('MUSICSCALE_SCALE_COUNT='+s.data().count)"
+          curl --fail --silent --show-error --max-time 30 'https://www.millionsnest.com/api/v1/billing/products' -o /tmp/connect-billing-baseline.json
+          node --input-type=module -e "import fs from 'node:fs';import {createHash} from 'node:crypto';const x=JSON.parse(fs.readFileSync('/tmp/connect-billing-baseline.json','utf8'));if(!Array.isArray(x.plans)||!x.plans.length)throw Error('CATALOG_UNAVAILABLE');const normalize=v=>Array.isArray(v)?v.map(normalize).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,normalize(v[k])])):v;console.log('PUBLIC_PLAN_COUNT='+x.plans.length);console.log('PUBLIC_BILLING_SHA256='+createHash('sha256').update(JSON.stringify(normalize(x))).digest('hex'))"
+          rm -f /tmp/connect-billing-baseline.json
