@@ -109,6 +109,9 @@ jobs:
       - name: Hub product positioning and trust contract
         run: npx tsx scripts/test_hub_product_positioning.ts
 
+      - name: Public Lumévia portfolio and independent commercial funnel
+        run: npx tsx scripts/test_lumevia_public_portfolio.ts
+
       - name: Hub authority landing and visual hierarchy
         run: npx tsx scripts/test_hub_authority_landing.ts
 
