@@ -1,0 +1,96 @@
+name: NestAffiliate initial real Meta discovery
+on:
+  push:
+    branches: [production]
+    paths: [.github/workflows/nestaffiliate-meta-initial-discovery.yml]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: nestaffiliate-meta-initial-discovery
+  cancel-in-progress: false
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/mn-prod-github/providers/github
+          service_account: mn-infra-admin@millionsnest.iam.gserviceaccount.com
+      - run: npm ci --no-audit --no-fund
+      - name: Validate latest token and store initial real ad signals in the authorized workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > .meta-initial-discovery.ts <<'TS'
+          import {applicationDefault,initializeApp} from 'firebase-admin/app';
+          import {getFirestore} from 'firebase-admin/firestore';
+          import {execFileSync} from 'node:child_process';
+          import {createHash,randomUUID} from 'node:crypto';
+          import {readArchivePage,RadarError,parseRadarSearch} from './src/server/services/NestAffiliateEuropeRadar.js';
+          const gc=(...args:string[])=>execFileSync('gcloud',args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+          async function run(){
+            const svc=JSON.parse(gc('run','services','describe','millionsnest-api','--project','millionsnest','--region','us-central1','--format=json'));
+            const env=Object.fromEntries(svc.spec.template.spec.containers[0].env.map((x:any)=>[x.name,x]));
+            const org=env.META_AD_LIBRARY_ORGANIZATION_ID?.value;
+            if(typeof org!=='string'||!org||createHash('sha256').update(org).digest('hex')!=='c9836fff04b509d97dcc1739a39e071475f3a3adf83f527bc70374ed4f557486')throw new Error('META_AUTHORIZED_ORG_NOT_CONFIRMED');
+            console.log('::add-mask::'+org);
+            if(env.META_AD_LIBRARY_ENABLED?.value!=='true'||env.META_GRAPH_VERSION?.value!=='v27.0'||env.META_AD_LIBRARY_TOKEN?.valueFrom?.secretKeyRef?.name!=='meta-ad-library-token'||env.META_AD_LIBRARY_TOKEN?.valueFrom?.secretKeyRef?.key!=='latest')throw new Error('META_RUNTIME_NOT_CURRENT');
+            const version=gc('secrets','versions','describe','latest','--secret=meta-ad-library-token','--project=millionsnest','--format=value(name,state)');
+            if(!version.includes('ENABLED'))throw new Error('META_SECRET_NOT_ENABLED');
+            const token=gc('secrets','versions','access','latest','--secret=meta-ad-library-token','--project=millionsnest');
+            if(!token||token.length>8192)throw new Error('META_SECRET_INVALID');
+            const app=initializeApp({credential:applicationDefault(),projectId:'millionsnest'});
+            const db=getFirestore(app);const orgDoc=db.collection('organizations').doc(org);
+            if(!(await orgDoc.get()).exists)throw new Error('META_ORG_NOT_FOUND');
+            const base=orgDoc.collection('products').doc('nestaffiliate');
+            const quota=Math.min(20,Number(env.META_AD_LIBRARY_MAX_QUERIES_PER_DAY?.value||20));
+            if(!Number.isInteger(quota)||quota<1)throw new Error('META_QUOTA_INVALID');
+            const seeds=[
+              ['ES','cuaderno actividades imprimible'],['PT','fichas atividades pré-escolar'],
+              ['ES','menú semanal imprimible'],['PT','planeador refeições'],
+              ['ES','plantilla presupuesto familiar'],['PT','orçamento familiar excel'],
+              ['FR','modèles à imprimer'],['IT','modelli da stampare']
+            ];
+            let total=0,success=0;const distinct=new Set<string>();
+            for(const [country,term] of seeds){
+              const day=new Date().toISOString().slice(0,10);
+              const qref=base.collection('quotaUsage').doc('meta-radar-'+day);
+              const id=randomUUID();const search=parseRadarSearch({country,term,status:'ACTIVE'});
+              const ref=base.collection('radarEuropeQueries').doc(id);
+              try{
+                await db.runTransaction(async tx=>{
+                  const count=Number((await tx.get(qref)).data()?.count??0);
+                  if(!Number.isSafeInteger(count)||count<0||count>=quota)throw new RadarError('RADAR_DAILY_LIMIT',429);
+                  tx.set(qref,{organizationId:org,count:count+1,date:day});
+                  tx.create(ref,{organizationId:org,actorId:'SYSTEM_OWNER_APPROVED_INITIAL_DISCOVERY',id,...search,state:'RUNNING',createdAt:new Date().toISOString()});
+                });
+                const page=await readArchivePage(search,'v27.0',token);
+                const batch=db.batch();const seen=new Set<string>();
+                for(const a of page.rows){
+                  if(!a||seen.has(a.adId))continue;seen.add(a.adId);distinct.add(country+':'+a.adId);
+                  batch.create(base.collection('radarEuropeMetaObservations').doc(id+'_'+a.adId),{...a,organizationId:org,queryId:id});
+                }
+                const truncated=page.incomplete||Boolean(page.next);
+                batch.update(ref,{state:truncated?'PARTIAL':'COMPLETE',pages:1,ads:seen.size,finishedAt:new Date().toISOString(),truncated});
+                await batch.commit();success++;total+=seen.size;
+                console.log('META_QUERY_OK country='+country+' observations='+seen.size+' partial='+truncated);
+              }catch(e){
+                const code=e instanceof RadarError?e.code:'META_INITIAL_DISCOVERY_UNAVAILABLE';
+                console.log('META_QUERY_STOP country='+country+' code='+code);
+                await ref.update({state:'FAILED',pages:0,ads:0,error:code,finishedAt:new Date().toISOString()}).catch(()=>undefined);
+                break;
+              }
+            }
+            console.log('META_INITIAL_DISCOVERY_COMPLETE queries='+success+' observations='+total+' distinct_country_ads='+distinct.size);
+            if(success===0)process.exitCode=1;
+          }
+          run().catch(e=>{console.log('META_INITIAL_DISCOVERY_STOP '+(e instanceof RadarError?e.code:'PREFLIGHT_OR_STORAGE_FAILED'));process.exitCode=1});
+          TS
+          npx tsx .meta-initial-discovery.ts
