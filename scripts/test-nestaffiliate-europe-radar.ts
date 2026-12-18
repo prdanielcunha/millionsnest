@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import {RadarError,retryRadarPage,retryDelay,archiveUrl,normalizeArchiveAd,parseRadarSearch,providerError,readArchivePage} from '../src/server/services/NestAffiliateEuropeRadar.js';
+import {decodeMetaSecret,RadarError,retryRadarPage,retryDelay,archiveUrl,normalizeArchiveAd,parseRadarSearch,providerError,readArchivePage} from '../src/server/services/NestAffiliateEuropeRadar.js';
+assert.equal(decodeMetaSecret({payload:{data:Buffer.from('fixture-token').toString('base64')}}),'fixture-token');
+assert.throws(()=>decodeMetaSecret({payload:{data:Buffer.from('bad token').toString('base64')}}),/META_SECRET_UNAVAILABLE/);
+assert.throws(()=>decodeMetaSecret({}),/META_SECRET_UNAVAILABLE/);
 const s=parseRadarSearch({country:'ES',term:'recetario digital',status:'ALL',from:'2026-11-01'});
 assert.equal(s.country,'ES');
 assert.throws(()=>parseRadarSearch({country:'BR',term:'x'}));

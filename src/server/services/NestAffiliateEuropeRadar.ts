@@ -1,3 +1,4 @@
+import {applicationDefault} from 'firebase-admin/app';
 import express,{type Express,type Request,type Response} from 'express';
 import type {Firestore} from 'firebase-admin/firestore';
 import {randomUUID} from 'node:crypto';
@@ -84,6 +85,32 @@ async function reserve(c:Context){
  const max=cap(process.env.META_AD_LIBRARY_MAX_QUERIES_PER_DAY,20,100);
  await c.dbInstance.runTransaction(async tx=>{const d=(await tx.get(ref)).data();const count=Number(d?.count??0);if(!Number.isSafeInteger(count)||count<0||count>=max)throw new RadarError('RADAR_DAILY_LIMIT',429);tx.set(ref,{organizationId:c.organizationId,count:count+1,date:new Date().toISOString().slice(0,10)});});
 }
+
+// Cloud Run reads the dedicated secret's latest enabled version. No token or
+// provider payload is logged or returned. A short cache avoids a Secret Manager
+// access for every page and an invalid Meta response immediately invalidates it.
+let tokenCache:{token:string;expires:number}|null=null;
+export function decodeMetaSecret(value:unknown){
+ if(!value||typeof value!=='object')throw new RadarError('META_SECRET_UNAVAILABLE',424);
+ const data=(value as {payload?:{data?:unknown}}).payload?.data;
+ if(typeof data!=='string'||data.length>12000||!data)throw new RadarError('META_SECRET_UNAVAILABLE',424);
+ const token=Buffer.from(data,'base64').toString('utf8').trim();
+ if(!token||token.length>8192||!/^[\x21-\x7e]+$/.test(token))throw new RadarError('META_SECRET_UNAVAILABLE',424);
+ return token;
+}
+async function currentMetaToken(){
+ if(!process.env.K_SERVICE)return process.env.META_AD_LIBRARY_TOKEN!;
+ if(tokenCache&&tokenCache.expires>Date.now())return tokenCache.token;
+ try{
+  const {access_token}=await applicationDefault().getAccessToken();
+  const response=await fetch('https://secretmanager.googleapis.com/v1/projects/millionsnest/secrets/meta-ad-library-token/versions/latest:access',{headers:{Authorization:'Bearer '+access_token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw new RadarError('META_SECRET_UNAVAILABLE',424);
+  const token=decodeMetaSecret(JSON.parse(await boundedBody(response)));
+  tokenCache={token,expires:Date.now()+120000};
+  return token;
+ }catch{throw new RadarError('META_SECRET_UNAVAILABLE',424)}
+}
+
 export function registerNestAffiliateEuropeRadar(app:Express,resolve:Resolver){
  const prefix='/api/v1/nestaffiliate/radar';
  app.get(prefix+'/integration/status',async(req,res)=>{
@@ -106,7 +133,7 @@ export function registerNestAffiliateEuropeRadar(app:Express,resolve:Resolver){
    const abort=new AbortController();res.on('close',()=>abort.abort());
    for(let p=0;p<limit;p++){
     if(abort.signal.aborted)throw new RadarError('CANCELLED',499);
-    const page=await retryRadarPage(async()=>{await reserve(c);return readArchivePage(s,process.env.META_GRAPH_VERSION!,process.env.META_AD_LIBRARY_TOKEN!,after,fetch,abort.signal);},abort.signal);
+    const page=await retryRadarPage(async()=>{const token=await currentMetaToken();await reserve(c);return readArchivePage(s,process.env.META_GRAPH_VERSION!,token,after,fetch,abort.signal);},abort.signal);
     pages++;
     const batch=c.dbInstance.batch();
     for(const a of page.rows){if(!a||seen.has(a.adId))continue;seen.add(a.adId);rows.push(a);batch.create(base(c).collection('radarEuropeMetaObservations').doc(id+'_'+a.adId),{...a,organizationId:c.organizationId,queryId:id});}
@@ -120,6 +147,7 @@ export function registerNestAffiliateEuropeRadar(app:Express,resolve:Resolver){
    return res.json({id,status:'QUERY_SUCCEEDED',state:truncated?'PARTIAL':'COMPLETE',pages,ads,rows,truncated,commercialEvidenceRequiresReview:true});
   }catch(e){
    const err=e instanceof RadarError?e:new RadarError('RADAR_UNAVAILABLE');
+   if(err.code==='META_TOKEN_INVALID_OR_EXPIRED')tokenCache=null;
    if(ref)await ref.update({state:pages?'PARTIAL':'FAILED',pages,ads,error:err.code,finishedAt:new Date().toISOString()}).catch(()=>undefined);
    if(!res.headersSent&&!res.destroyed){if(err.retryAfterMs!==null)res.set('Retry-After',String(Math.ceil(err.retryAfterMs/1000)));return res.status(err.http).json({error:err.code,pages,ads});}
   }
