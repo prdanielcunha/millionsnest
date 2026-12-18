@@ -1,4 +1,6 @@
 import {registerCommercialCatalogRoutes} from './src/server/services/CommercialCatalogRoutes.js';
+import {createStripeSandboxCheckoutPort} from './src/server/services/connectSandboxCheckout.ts';
+import {registerConnectCatalogDraftRoutes} from './src/server/services/ConnectCatalogDraftRoutes.ts';
 import {ECOSYSTEM_TRIAL_POLICY_VERSION} from './src/lib/ecosystemTrialPolicy.js';
 import express from 'express';
 import {registerNestAffiliateEuropeRadar} from './src/server/services/NestAffiliateEuropeRadar.js';
@@ -2186,6 +2188,12 @@ async function startServer() {
     }));
     app.use(cors());
     registerCommercialCatalogRoutes(app,{getDb,verify:token=>admin.auth().verifyIdToken(token),canManage:isCanonicalGlobalRole});
+    registerConnectCatalogDraftRoutes(app,{enabled:()=>process.env.CONNECT_CATALOG_DRAFT_ADMIN_ENABLED==='true',getDb,verify:token=>admin.auth().verifyIdToken(token,true),canManage:isCanonicalGlobalRole,now:()=>Date.now(),sandboxPort:()=>{
+      if(process.env.CONNECT_STRIPE_SANDBOX_ENABLED!=='true')return null;
+      const key=process.env.CONNECT_STRIPE_SANDBOX_SECRET_KEY;
+      if(!key||!key.startsWith('sk_test_'))return null;
+      return createStripeSandboxCheckoutPort(key,'https://millionsnest.com');
+    }});
 
   // Webhook Stripe tem que usar express.raw
   
@@ -7621,8 +7629,9 @@ async function autoRepairSingleOrganizationUser(uid: string) {
 
   // Read-only organization pilot; off unless explicitly enabled after homologation.
   // Does not alter any existing billing, login, checkout, or WhatsApp routes.
-  app.post(['/api/ecosystem/connect/usage','/api/ecosystem/connect/usage-scope'], express.json({ limit: '4kb' }), async (req, res) => {
+  app.post(['/api/ecosystem/connect/usage','/api/ecosystem/connect/usage-scope','/api/ecosystem/connect/usage-history'], express.json({ limit: '4kb' }), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, private');
+    if(req.path==='/api/ecosystem/connect/usage-history'&&process.env.CONNECT_USAGE_HISTORY_READ_ENABLED!=='true')return res.status(404).json({success:false,code:'USAGE_NOT_ENABLED'});
     const allowOrganization=process.env.CONNECT_ORGANIZATION_USAGE_READ_ENABLED==='true';
     const allowNestBalance=process.env.CONNECT_NESTBALANCE_USAGE_READ_ENABLED==='true';
     if (!allowOrganization&&!allowNestBalance) {
@@ -7636,7 +7645,7 @@ async function autoRepairSingleOrganizationUser(uid: string) {
       now: () => Date.now(),
       maxLots: 100,
       maxSnapshotAgeMs: 30_000,
-    },req.path==='/api/ecosystem/connect/usage-scope'?'scope':'snapshot');
+    },req.path==='/api/ecosystem/connect/usage-scope'?'scope':req.path==='/api/ecosystem/connect/usage-history'?'history':'snapshot');
   });
 
   app.post('/api/ecosystem/connect/channel-grants', express.json({ limit: '8kb' }), async (req, res) => {

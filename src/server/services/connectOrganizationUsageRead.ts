@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { Firestore } from 'firebase-admin/firestore';
+import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { resolveEcosystemAppAccess, type EcosystemAppId } from './EcosystemAccessResolver.js';
+import type { UsageReadDependencies } from './connectUsageReadHandler.ts';
 import { createConnectUsageFirestoreRead } from './connectUsageFirestoreRead.ts';
 
 /** New Hub-owned commercial records (candidate schema, Admin SDK only).
@@ -25,8 +26,13 @@ export function connectOrganizationAccessKey(uid:string,appId:string,organizatio
 export function createConnectOrganizationUsageRead(db:Firestore){return createConnectCommercialUsageRead(db,{allowOrganization:true,allowNestBalance:false});}
 /** Separate opt-in gates; no household role grants commercial access by itself. */
 export function createConnectCommercialUsageRead(db:Firestore,policy:{allowOrganization:boolean;allowNestBalance:boolean}){
-  return createConnectUsageFirestoreRead(db,async(tx,input)=>{
+  return createConnectUsageFirestoreRead(db,(tx,input)=>resolveConnectCommercialAuthority(db,tx,input,policy,'read'));
+}
+
+/** Shared transactional authority. Read permission never implies spend permission. */
+export async function resolveConnectCommercialAuthority(db:Firestore,tx:Transaction,input:Parameters<UsageReadDependencies['readAuthorizedLots']>[0],policy:{allowOrganization:boolean;allowNestBalance:boolean},capability:'read'|'spend') {
     const {uid,selection,nowMs}=input;
+    if(capability!=='read'&&capability!=='spend')throw Error('COMMERCIAL_CAPABILITY_INVALID');
     const denied={kind:'denied'} as const;
     if(!id(uid)||!id(selection.holder.ref))return denied;
     const {kind,ref}=selection.holder;
@@ -37,7 +43,8 @@ export function createConnectCommercialUsageRead(db:Firestore,policy:{allowOrgan
     const grantRef=db.collection(CONNECT_ACCESS_ROOT).doc(connectCommercialAccessKey(uid,selection.appId,kind,ref));
     const grant=(await tx.get(grantRef)).data();
     if(!grant||grant.schemaVersion!==1||grant.status!=='active'||grant.uid!==uid||grant.appId!==selection.appId||
-      grant.holderKind!==kind||grant.holderRef!==ref||grant.readUsage!==true||
+      grant.holderKind!==kind||grant.holderRef!==ref||
+      (capability==='read'?grant.readUsage!==true:grant.spendUsage!==true)||
       !id(grant.walletId)||!id(grant.actorRef)||!validUntil(grant.expiresAtMs,nowMs))return denied;
     const walletRef=db.collection(CONNECT_WALLET_ROOT).doc(grant.walletId);
     const wallet=(await tx.get(walletRef)).data();
@@ -48,7 +55,7 @@ export function createConnectCommercialUsageRead(db:Firestore,policy:{allowOrgan
     // Explicit commercial access above is still required even for global roles.
     if(organization){
       const access=await resolveEcosystemAppAccess({uid,organizationId:ref,appId:selection.appId as EcosystemAppId,db,transaction:tx});
-      if(!access.accessible||access.decisionState!=='granted'||access.organizationId!==ref||access.appId!==selection.appId)return denied;
+      if(!access.accessible||access.decisionState!=='granted'||access.organizationId!==ref||access.appId!==selection.appId||(capability==='spend'&&(access.readOnly===true||access.canWrite===false)))return denied;
     }else{
       // NestBalance uses shared Firebase users/households, not organization roles.
       // Recheck the app-specific session revocation marker without its UI cache.
@@ -65,10 +72,9 @@ export function createConnectCommercialUsageRead(db:Firestore,policy:{allowOrgan
         if(!house.exists||!member.exists)return denied;
         const m=member.data();
         if(!m||m.enabled===false||['inactive','suspended','disabled','removed','revoked','archived'].includes(String(m.status??'').toLowerCase())||
-          !['owner','admin','manager','member','read_only'].includes(m.role))return denied;
+          !['owner','admin','manager','member','read_only'].includes(m.role)||(capability==='spend'&&m.role==='read_only'))return denied;
       }
     }
-    return {kind:'authorized',uid,selection,scope:{walletId:grant.walletId,actorRef:grant.actorRef,appId:selection.appId},
+    return {kind:'authorized' as const,uid,selection,scope:{walletId:grant.walletId,actorRef:grant.actorRef,appId:selection.appId},
       validUntilMs:Math.min(grant.expiresAtMs,wallet.expiresAtMs),lotsQuery:walletRef.collection('lots')};
-  });
 }
