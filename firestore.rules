@@ -2615,6 +2615,40 @@ service cloud.firestore {
         allow read: if nestAffiliateCanRead(orgId);
         allow create, update, delete: if false;
 
+
+        // Global Cash First: private, append-only human research records.
+        // Payloads are bounded draft JSON, not provider truth or approval authority.
+        match /globalResearchDrafts/{draftId} {
+          allow read: if nestAffiliateCanRead(orgId);
+          allow create: if nestAffiliateCanEdit(orgId) &&
+            nestAffiliateTenantCreate(orgId) &&
+            nestAffiliateNoSecretFields(request.resource.data) &&
+            request.resource.data.keys().hasOnly(['id','organizationId','actorId','createdAt','kind','destination','source','payloadJson','archived']) &&
+            request.resource.data.keys().hasAll(['id','organizationId','actorId','createdAt','kind','destination','source','payloadJson','archived']) &&
+            request.resource.data.id == draftId &&
+            draftId.matches('^[A-Za-z0-9._:-]{1,220}$') &&
+            request.resource.data.actorId == request.auth.uid &&
+            request.resource.data.createdAt == request.time &&
+            request.resource.data.kind in ['OBSERVATION','CONCEPT','REVIEW'] &&
+            request.resource.data.destination is string &&
+            request.resource.data.destination.matches('^[A-Z]{2}$') &&
+            request.resource.data.source == 'HUMAN_RESEARCH' &&
+            request.resource.data.archived == false &&
+            request.resource.data.payloadJson is string &&
+            request.resource.data.payloadJson.size() > 1 &&
+            request.resource.data.payloadJson.size() <= 50000;
+          // One-way archival preserves evidence and actor/time; no overwrite, restoration or hard deletion.
+          allow update: if nestAffiliateCanEdit(orgId) &&
+            resource.data.organizationId == orgId &&
+            (resource.data.actorId == request.auth.uid || nestAffiliateCanAdmin(orgId)) &&
+            resource.data.archived == false &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['archived','archivedBy','archivedAt']) &&
+            request.resource.data.archived == true &&
+            request.resource.data.archivedBy == request.auth.uid &&
+            request.resource.data.archivedAt == request.time;
+          allow delete: if false;
+        }
+
         // Radar Europa: append-only manual evidence, no client provider writes.
         match /radarEuropeEvidence/{evidenceId} {
           allow read: if nestAffiliateCanRead(orgId);
