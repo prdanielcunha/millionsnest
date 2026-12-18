@@ -1,0 +1,51 @@
+name: NestAffiliate Meta token current health
+on:
+  push:
+    branches: [production]
+    paths: [.github/workflows/nestaffiliate-meta-health.yml]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/mn-prod-github/providers/github
+          service_account: mn-infra-admin@millionsnest.iam.gserviceaccount.com
+      - name: Verify serving secret version and current Meta permission
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,subprocess,urllib.request,urllib.parse,urllib.error
+          def gc(*args):return subprocess.check_output(['gcloud',*args],stderr=subprocess.DEVNULL)
+          s=json.loads(gc('run','services','describe','millionsnest-api','--project','millionsnest','--region','us-central1','--format=json'))
+          env={x['name']:x for x in s['spec']['template']['spec']['containers'][0].get('env',[])}
+          ref=env.get('META_AD_LIBRARY_TOKEN',{}).get('valueFrom',{}).get('secretKeyRef',{})
+          if ref.get('name')!='meta-ad-library-token':
+              print('META_RUNTIME_SECRET_MISSING');raise SystemExit(1)
+          version=str(ref.get('key',''))
+          if not version.isdigit() and version!='latest':
+              print('META_RUNTIME_VERSION_INVALID');raise SystemExit(1)
+          print('META_RUNTIME_TOKEN_VERSION='+version)
+          token=gc('secrets','versions','access',version,'--secret=meta-ad-library-token','--project=millionsnest').decode().strip()
+          if not token:print('META_SECRET_EMPTY');raise SystemExit(1)
+          q=urllib.parse.urlencode({'ad_type':'ALL','ad_active_status':'ACTIVE','ad_reached_countries':'["ES"]','search_terms':'plantillas','fields':'id,page_name,ad_delivery_start_time,eu_total_reach','limit':'5'})
+          req=urllib.request.Request('https://graph.facebook.com/v27.0/ads_archive?'+q,headers={'Authorization':'Bearer '+token,'Accept':'application/json'})
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(req,timeout=20) as resp:body=json.loads(resp.read(1000000))
+              if not isinstance(body.get('data'),list):print('META_RESPONSE_INVALID');raise SystemExit(1)
+              print('META_TOKEN_QUERY_VALID=true; ROWS='+str(len(body['data'])))
+          except urllib.error.HTTPError as e:
+              print('META_HTTP_STATUS='+str(e.code))
+              try:
+                  err=json.loads(e.read(100000)).get('error',{})
+                  print('META_ERROR_CODE='+str(err.get('code') if type(err.get('code')) is int else 'unknown')+' SUBCODE='+str(err.get('error_subcode') if type(err.get('error_subcode')) is int else 'unknown'))
+              except Exception:pass
+              raise SystemExit(1)
+          PY
