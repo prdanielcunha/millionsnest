@@ -7,8 +7,11 @@ const contact = () => pixelTrack('Contact');
 
 export function WhatsAppButton({ className = '' }: { className?: string }) {
   const { t, i18n } = useTranslation('musicscale');
+  const destination = new URL(officialSupportUrl(i18n.resolvedLanguage || i18n.language || 'pt', 'musicscale'));
+  destination.searchParams.set('topic', 'sales');
+  destination.searchParams.set('open', '1');
   return (
-    <a href={officialSupportUrl(i18n.resolvedLanguage || i18n.language || 'pt', 'musicscale')} target="_blank" rel="noopener noreferrer" onClick={contact}
+    <a href={destination.toString()} target="_blank" rel="noopener noreferrer" onClick={contact}
       className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-6 text-sm font-bold text-white transition hover:border-[#86BCFF]/60 hover:bg-white/[0.08] ${className}`}>
       <span className="h-2 w-2 rounded-full bg-[#34D399]" aria-hidden="true" />{t('conversion_whatsapp')}
     </a>

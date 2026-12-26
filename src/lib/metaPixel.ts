@@ -54,11 +54,11 @@ export function initPixel(trackPage = false) {
 }
 
 function revokePixel() {
-  if (initialized) (window as PixelWindow).fbq?.('consent', 'revoke');
+  try { if (initialized) (window as PixelWindow).fbq?.('consent', 'revoke'); } catch { /* pixel failures must not block preferences */ }
   // Expire first-party cookies accessible to this origin. Meta controls its own cookies.
   for (const name of ['_fbp', '_fbc']) {
     for (const domain of ['', '; Domain=' + location.hostname, '; Domain=.millionsnest.com']) {
-      document.cookie = name + '=; Max-Age=0; Path=/' + domain;
+      try { document.cookie = name + '=; Max-Age=0; Path=/' + domain; } catch { /* blocked storage */ }
     }
   }
 }
@@ -94,8 +94,10 @@ export function subscribeConsent(callback: () => void) {
 }
 
 export function pixelTrack(event: PixelEvent) {
-  if (!pixelConfigured() || consent() !== 'yes') return;
-  initPixel();
-  if (!initialized) return;
-  (window as PixelWindow).fbq?.(event === 'Contact' ? 'track' : 'trackCustom', event);
+  try {
+    if (!pixelConfigured() || consent() !== 'yes') return;
+    initPixel();
+    if (!initialized) return;
+    (window as PixelWindow).fbq?.(event === 'Contact' ? 'track' : 'trackCustom', event);
+  } catch { /* tracking must never block a contact or a successful trial */ }
 }

@@ -27,6 +27,8 @@ try {
         contactRequests++;
         assert.equal(url.searchParams.get('product'),'musicscale');
         assert.equal(url.searchParams.get('locale'),{pt:'pt-BR',en:'en-US',es:'es-ES'}[locale]);
+        assert.equal(url.searchParams.get('open'),'1');
+        assert.equal(url.searchParams.get('topic'),'sales');
         return route.fulfill({contentType:'text/html',body:'<!doctype html><title>WhatsApp destination test</title>'});
       }
       if(url.origin===new URL(base).origin&&!url.pathname.startsWith('/api/')&&['GET','HEAD'].includes(route.request().method())) return route.continue();
@@ -75,6 +77,15 @@ try {
     const popupPromise=context.waitForEvent('page');await contacts.first().click();
     const popup=await popupPromise;await popup.waitForLoadState('domcontentloaded');await popup.close();
     assert.equal((await page.evaluate(()=>window.fbq.queue)).filter(x=>x[0]==='track'&&x[1]==='Contact').length,1);
+    // Revoke in the same document: the SDK receives revoke and later contact clicks are not tracked.
+    await page.getByRole('button',{name:prefs,exact:true}).click();
+    await dialog.getByRole('button',{name:decline,exact:true}).click();
+    assert.ok((await page.evaluate(()=>window.fbq.queue)).some(x=>x[0]==='consent'&&x[1]==='revoke'));
+    const afterRevoke=context.waitForEvent('page');await contacts.first().click();const revokedPopup=await afterRevoke;await revokedPopup.waitForLoadState('domcontentloaded');await revokedPopup.close();
+    assert.equal((await page.evaluate(()=>window.fbq.queue)).filter(x=>x[0]==='track'&&x[1]==='Contact').length,1);
+    await page.getByRole('button',{name:prefs,exact:true}).click();
+    await dialog.getByRole('button',{name:accept,exact:true}).click();
+    assert.equal((await page.evaluate(()=>window.fbq.queue)).filter(x=>x[0]==='track'&&x[1]==='PageView').length,1);
     // Privacy page has its own opt-out; no reload required.
     await page.goto(base+'/politica-de-privacidade');
     await page.getByRole('button',{name:prefs,exact:true}).click();
@@ -88,6 +99,7 @@ try {
     await img.scrollIntoViewIfNeeded();await img.evaluate(el=>el.decode());
     assert.equal(await img.evaluate(el=>el.naturalWidth),1672);
     await page.evaluate(()=>window.scrollTo(0,0));
+    await page.locator('div.fixed a[href*="connect.millionsnest.com/api/core/support/contact"]').waitFor({state:'hidden'});
     await page.screenshot({path:out+'/'+locale+'-'+width+'-landing.png'});
     const widths=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,viewport:innerWidth}));
     assert.ok(widths.doc<=widths.viewport+2,JSON.stringify(widths));
