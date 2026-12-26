@@ -618,7 +618,7 @@ export default {
     pricing_advanced_f6: "Intermediate organization features",
     pricing_advanced_f7: "Advanced repertoire customization",
     pricing_advanced_f8: "Basic priority support",
-    pricing_pro_badge: "Complete plan",
+    pricing_pro_badge: "Recommended",
     pricing_pro_desc: "For ministries that want the complete MusicScale experience.",
     pricing_pro_cta: "Start 7 free days",
     pricing_pro_tag: "Complete experience",
