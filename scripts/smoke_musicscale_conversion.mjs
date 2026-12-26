@@ -1,5 +1,5 @@
-// Local candidate only. Build with VITE_META_PIXEL_ID=1234567890; never use a
-// live dataset in QA. All remote requests (including Meta and WhatsApp) mocked.
+// Local candidate only. Build with the configured public ID and VITE_META_PIXEL_ENABLED=true.
+// All remote requests (including Meta and WhatsApp) mocked; no live dataset receives events.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -21,7 +21,7 @@ try {
       const url = new URL(route.request().url());
       if (url.href==='https://connect.facebook.net/en_US/fbevents.js'){
         pixelRequests++;
-        return route.fulfill({contentType:'application/javascript',body:'window.__pixelStub = true;'});
+        return route.fulfill({contentType:'application/javascript',body:'window.fbq.callMethod = (...args) => window.fbq.queue.push(args); window.__pixelStub = true;'});
       }
       if (url.origin==='https://connect.millionsnest.com' && url.pathname==='/api/core/support/contact'){
         contactRequests++;
@@ -72,27 +72,30 @@ try {
     await page.waitForFunction(()=>window.__pixelStub===true);
     assert.equal(pixelRequests,1);
     let queue = await page.evaluate(()=>window.fbq.queue);
-    assert.equal(queue.filter(x=>x[0]==='track'&&x[1]==='PageView').length,1);
+    assert.equal(queue.filter(x=>x[0]==='trackSingle'&&x[1]==='1145149864797117'&&x[2]==='PageView').length,1);
     assert.equal(queue.filter(x=>x[0]==='init').length,1);
+    const view = queue.find(x=>x[0]==='trackSingle'&&x[2]==='PageView');
+    assert.equal(view[3].product,'musicscale');
+    assert.match(view[4].eventID,/^[a-f0-9-]{36}$/);
     const popupPromise=context.waitForEvent('page');await contacts.first().click();
     const popup=await popupPromise;await popup.waitForLoadState('domcontentloaded');await popup.close();
-    assert.equal((await page.evaluate(()=>window.fbq.queue)).filter(x=>x[0]==='track'&&x[1]==='Contact').length,1);
+    assert.equal((await page.evaluate(()=>window.fbq.queue)).filter(x=>x[0]==='trackSingle'&&x[1]==='1145149864797117'&&x[2]==='Contact').length,1);
     // Revoke in the same document: the SDK receives revoke and later contact clicks are not tracked.
     await page.getByRole('button',{name:prefs,exact:true}).click();
     await dialog.getByRole('button',{name:decline,exact:true}).click();
     assert.ok((await page.evaluate(()=>window.fbq.queue)).some(x=>x[0]==='consent'&&x[1]==='revoke'));
     const afterRevoke=context.waitForEvent('page');await contacts.first().click();const revokedPopup=await afterRevoke;await revokedPopup.waitForLoadState('domcontentloaded');await revokedPopup.close();
-    assert.equal((await page.evaluate(()=>window.fbq.queue)).filter(x=>x[0]==='track'&&x[1]==='Contact').length,1);
+    assert.equal((await page.evaluate(()=>window.fbq.queue)).filter(x=>x[0]==='trackSingle'&&x[1]==='1145149864797117'&&x[2]==='Contact').length,1);
     await page.getByRole('button',{name:prefs,exact:true}).click();
     await dialog.getByRole('button',{name:accept,exact:true}).click();
-    assert.equal((await page.evaluate(()=>window.fbq.queue)).filter(x=>x[0]==='track'&&x[1]==='PageView').length,1);
+    assert.equal((await page.evaluate(()=>window.fbq.queue)).filter(x=>x[0]==='trackSingle'&&x[1]==='1145149864797117'&&x[2]==='PageView').length,1);
     // Privacy page has its own opt-out; no reload required.
     await page.goto(base+'/politica-de-privacidade');
     await page.getByRole('button',{name:prefs,exact:true}).click();
     await page.getByRole('dialog').getByRole('button',{name:decline,exact:true}).click();
     await page.goto(base+'/musicscale');
     await page.locator('#music-hero-title').waitFor();
-    assert.equal(await page.evaluate(()=>localStorage.getItem('mn_ads_consent')),'no');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('mn_meta_musicscale_consent_v3')),'no');
     assert.equal(pixelRequests,1);
     assert.equal(await page.evaluate(()=>typeof window.fbq),'undefined');
     const img=page.locator('img[src="/musicscale-telas.webp"]');

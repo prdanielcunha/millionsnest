@@ -3,7 +3,7 @@ import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useTranslation, Trans } from "react-i18next";
 import { MusicScaleGuidedDemo, RepertoireVisual } from "../components/MusicScaleGuidedDemo.js";
 import { Footer } from "../components/Footer.js";
-import { pixelTrack } from "../lib/metaPixel.js";
+import { pixelTrack, leaveMarketingPage } from "../lib/metaPixel.js";
 import { AdsConsent, DeviceShowcase, SaturdayPain, WhatsAppButton, WhatsAppFloating } from "../components/MusicScaleConversion.js";
 import { Pricing } from "../components/Pricing.js";
 import { MusicScaleGrowthShowcase } from "../components/MusicScaleGrowthShowcase.js";
@@ -129,7 +129,8 @@ export function MusicScaleLanding() {
 
     sessionStorage.removeItem("purchase_intent");
     sessionStorage.removeItem("purchase_app");
-    pixelTrack('TrialCtaClick');
+    if (!user) pixelTrack('TrialCtaClick');
+    leaveMarketingPage();
     if (!user) {
       // Um clique a menos: vai direto ao login e o teste é ativado na volta.
       sessionStorage.setItem('mn_musicscale_trial_after_login', '1');
@@ -359,7 +360,7 @@ export function MusicScaleLanding() {
 
       <Footer />
       <WhatsAppFloating />
-      <AdsConsent />
+      {!user && <AdsConsent />}
     </div>
   );
 }
