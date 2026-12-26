@@ -220,6 +220,78 @@ export function Pricing() {
         </div>
 
         <div className="grid md:grid-cols-3 gap-6 max-w-7xl mx-auto relative mb-12">
+          {/* PRO */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0 }}
+            className="bg-[#050505] rounded-[2rem] p-6 md:p-8 border-2 border-[#60A5FA]/80 relative z-10 flex flex-col h-full premium-shadow transform md:-translate-y-4 shadow-[0_0_50px_rgba(43,133,235,0.25)]"
+          >
+            <div className="absolute inset-0 bg-gradient-to-b from-[#2B85EB]/10 to-transparent pointer-events-none rounded-[2rem]" />
+
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-max">
+              <div className="bg-[#2B85EB] text-white text-[10px] font-bold px-4 py-1.5 rounded-full shadow-lg uppercase tracking-widest flex items-center gap-1.5 border border-white/10">
+                <Star className="w-3 h-3" /> {t('pricing_pro_badge')}
+              </div>
+            </div>
+
+            <h3 className="text-xl font-bold text-[#F5F7FA] mb-2 uppercase tracking-widest relative z-10 mt-4">Pro</h3>
+            <p className="text-[#A0A7B5] text-sm mb-4 min-h-[60px] relative z-10">
+              {t('pricing_pro_desc')}
+            </p>
+
+            <div className="flex items-baseline gap-1 mb-1 relative z-10">
+              <span className="text-4xl font-semibold text-[#F5F7FA] tracking-tight">
+                 R$ {prices.pro_monthly > 0 ? (isAnnual ? (prices.pro_annual / 12).toLocaleString(priceLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : prices.pro_monthly.toLocaleString(priceLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : "34,90"}
+              </span>
+              <span className="text-[#A0A7B5] font-normal text-sm">{t('pricing_period')}</span>
+            </div>
+
+            <div className="relative z-10 mt-2 inline-flex items-center gap-2 rounded-lg border border-emerald-400/15 bg-emerald-400/[0.055] px-2.5 py-1.5 text-[10px] font-semibold text-emerald-300">
+              <UsersRound className="h-3.5 w-3.5" />
+              {t('pricing_organization_scope_label', 'Preço total da organização — não por pessoa.')}
+            </div>
+
+            <div className="mt-2 mb-6 relative z-10">
+               <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-1 bg-[#2B85EB] text-white rounded-md shadow-[0_0_15px_rgba(43,133,235,0.4)]">
+                 {t('pricing_free_trial', '7 dias grátis')}
+               </span>
+            </div>
+            <p className="relative z-10 -mt-3 mb-5 text-[11px] leading-relaxed text-[#A0A7B5]">
+              {t('pricing_pro_trial_library_note', 'No teste Pro: até 20 importações da Biblioteca Viva. Após a ativação paga, importações ilimitadas.')}
+            </p>
+
+            {isAnnual ? (
+              <div className="flex items-center gap-2 mb-6 text-xs font-medium relative z-10">
+                 {prices.pro_monthly > 0 && <span className="text-[#A0A7B5]/50 line-through">R$ {(prices.pro_monthly * 12).toLocaleString(priceLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}
+                 {prices.pro_monthly > 0 && prices.pro_annual > 0 && <span className="text-[#2B85EB] font-semibold bg-[#2B85EB]/10 border border-[#2B85EB]/20 px-2 py-0.5 rounded-md text-[10px]">{(100 - (prices.pro_annual / (prices.pro_monthly * 12)) * 100).toFixed(0)}% OFF</span>}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 mb-6 text-xs font-medium relative z-10">
+                 <span className="text-[#A0A7B5]/50 line-through">R$ {proCompareAt.toLocaleString(priceLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                 <span className="text-[#2B85EB] font-semibold bg-[#2B85EB]/10 border border-[#2B85EB]/20 px-2 py-0.5 rounded-md text-[10px] uppercase tracking-widest">{t('pricing_launch_label')}</span>
+              </div>
+            )}
+
+            <button
+              onClick={() => handlePurchase(isAnnual ? 'musicscale_pro_yearly' : 'musicscale_pro_monthly')}
+              className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-[#2B85EB]/90 to-[#2B85EB] text-[#F5F7FA] border border-[#2B85EB] text-center font-bold text-sm hover:from-[#2B85EB] hover:to-[#4ca4ff] transition-all shadow-[0_0_20px_rgba(43,133,235,0.3)] hover:shadow-[0_0_30px_rgba(43,133,235,0.5)] active:scale-95 mt-2 mb-8 block relative z-10 select-none"
+            >
+              {t('pricing_pro_cta')}
+            </button>
+            <p className="text-[10px] text-center text-[#2B85EB] mb-6 -mt-4 uppercase tracking-widest relative z-10 font-bold">{t('pricing_pro_tag')}</p>
+
+            <ul className="space-y-4 flex-1 pt-6 border-t border-white/5 relative z-10">
+              {proFeatures.map((item, i) => (
+                <li key={i} className="flex items-start gap-3 text-[#F5F7FA]">
+                  <Zap className="w-4 h-4 text-[#2B85EB] flex-shrink-0 mt-0.5" />
+                  <span className="font-normal text-sm opacity-90">{item}</span>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+
           {/* STARTER */}
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
@@ -335,78 +407,6 @@ export function Pricing() {
               ))}
             </ul>
           </motion.div>
-
-          {/* PRO */}
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.2 }}
-            className="bg-[#050505] rounded-[2rem] p-6 md:p-8 border-2 border-[#2B85EB]/50 relative z-10 flex flex-col h-full premium-shadow transform md:-translate-y-4 shadow-[0_0_40px_rgba(43,133,235,0.15)]"
-          >
-            <div className="absolute inset-0 bg-gradient-to-b from-[#2B85EB]/10 to-transparent pointer-events-none rounded-[2rem]" />
-            
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-max">
-              <div className="bg-[#2B85EB] text-white text-[10px] font-bold px-4 py-1.5 rounded-full shadow-lg uppercase tracking-widest flex items-center gap-1.5 border border-white/10">
-                <Star className="w-3 h-3" /> {t('pricing_pro_badge')}
-              </div>
-            </div>
-
-            <h3 className="text-sm font-bold text-[#F5F7FA] mb-2 uppercase tracking-widest relative z-10 mt-6 mt-4">Pro</h3>
-            <p className="text-[#A0A7B5] text-sm mb-4 min-h-[60px] relative z-10">
-              {t('pricing_pro_desc')}
-            </p>
-            
-            <div className="flex items-baseline gap-1 mb-1 relative z-10">
-              <span className="text-4xl font-semibold text-[#F5F7FA] tracking-tight">
-                 R$ {prices.pro_monthly > 0 ? (isAnnual ? (prices.pro_annual / 12).toLocaleString(priceLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : prices.pro_monthly.toLocaleString(priceLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : "34,90"}
-              </span>
-              <span className="text-[#A0A7B5] font-normal text-sm">{t('pricing_period')}</span>
-            </div>
-            
-            <div className="relative z-10 mt-2 inline-flex items-center gap-2 rounded-lg border border-emerald-400/15 bg-emerald-400/[0.055] px-2.5 py-1.5 text-[10px] font-semibold text-emerald-300">
-              <UsersRound className="h-3.5 w-3.5" />
-              {t('pricing_organization_scope_label', 'Preço total da organização — não por pessoa.')}
-            </div>
-
-            <div className="mt-2 mb-6 relative z-10">
-               <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-1 bg-[#2B85EB] text-white rounded-md shadow-[0_0_15px_rgba(43,133,235,0.4)]">
-                 {t('pricing_free_trial', '7 dias grátis')}
-               </span>
-            </div>
-            <p className="relative z-10 -mt-3 mb-5 text-[11px] leading-relaxed text-[#A0A7B5]">
-              {t('pricing_pro_trial_library_note', 'No teste Pro: até 20 importações da Biblioteca Viva. Após a ativação paga, importações ilimitadas.')}
-            </p>
-            
-            {isAnnual ? (
-              <div className="flex items-center gap-2 mb-6 text-xs font-medium relative z-10">
-                 {prices.pro_monthly > 0 && <span className="text-[#A0A7B5]/50 line-through">R$ {(prices.pro_monthly * 12).toLocaleString(priceLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}
-                 {prices.pro_monthly > 0 && prices.pro_annual > 0 && <span className="text-[#2B85EB] font-semibold bg-[#2B85EB]/10 border border-[#2B85EB]/20 px-2 py-0.5 rounded-md text-[10px]">{(100 - (prices.pro_annual / (prices.pro_monthly * 12)) * 100).toFixed(0)}% OFF</span>}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 mb-6 text-xs font-medium relative z-10">
-                 <span className="text-[#A0A7B5]/50 line-through">R$ {proCompareAt.toLocaleString(priceLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                 <span className="text-[#2B85EB] font-semibold bg-[#2B85EB]/10 border border-[#2B85EB]/20 px-2 py-0.5 rounded-md text-[10px] uppercase tracking-widest">{t('pricing_launch_label')}</span>
-              </div>
-            )}
-            
-            <button 
-              onClick={() => handlePurchase(isAnnual ? 'musicscale_pro_yearly' : 'musicscale_pro_monthly')}
-              className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-[#2B85EB]/90 to-[#2B85EB] text-[#F5F7FA] border border-[#2B85EB] text-center font-bold text-sm hover:from-[#2B85EB] hover:to-[#4ca4ff] transition-all shadow-[0_0_20px_rgba(43,133,235,0.3)] hover:shadow-[0_0_30px_rgba(43,133,235,0.5)] active:scale-95 mt-2 mb-8 block relative z-10 select-none"
-            >
-              {t('pricing_pro_cta')}
-            </button>
-            <p className="text-[10px] text-center text-[#2B85EB] mb-6 -mt-4 uppercase tracking-widest relative z-10 font-bold">{t('pricing_pro_tag')}</p>
-            
-            <ul className="space-y-4 flex-1 pt-6 border-t border-white/5 relative z-10">
-              {proFeatures.map((item, i) => (
-                <li key={i} className="flex items-start gap-3 text-[#F5F7FA]">
-                  <Zap className="w-4 h-4 text-[#2B85EB] flex-shrink-0 mt-0.5" />
-                  <span className="font-normal text-sm opacity-90">{item}</span>
-                </li>
-              ))}
-            </ul>
-          </motion.div>
         </div>
 
         {/* COMPARAÇÃO DETALHADA */}
@@ -426,23 +426,23 @@ export function Pricing() {
               <thead>
                 <tr className="border-b border-white/10 relative">
                   <th className="py-5 px-6 text-[#A0A7B5] font-semibold w-2/5 text-xs uppercase tracking-widest">{t('pricing_compare_main_features')}</th>
-                  <th className="py-5 px-6 text-[#A0A7B5] font-semibold text-center text-xs uppercase tracking-widest border-l border-white/5">Starter</th>
-                  <th className="py-5 px-6 text-[#A0A7B5] font-semibold text-center text-xs uppercase tracking-widest border-l border-white/5">Advanced</th>
                   <th className="py-5 px-6 text-[#2B85EB] font-semibold text-center text-xs uppercase tracking-widest bg-[#2B85EB]/5 border-l border-white/5 relative overflow-hidden">
                     <div className="absolute inset-0 bg-gradient-to-b from-[#2B85EB]/10 to-transparent pointer-events-none" />
                     Pro
                   </th>
+                  <th className="py-5 px-6 text-[#A0A7B5] font-semibold text-center text-xs uppercase tracking-widest border-l border-white/5">Starter</th>
+                  <th className="py-5 px-6 text-[#A0A7B5] font-semibold text-center text-xs uppercase tracking-widest border-l border-white/5">Advanced</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 text-sm">
                 {comparisonRows.map((row, i) => (
                   <tr key={i} className="hover:bg-white/[0.02] transition-colors">
                     <td className="py-4 px-6 text-[#F5F7FA] font-medium">{row.name}</td>
-                    <td className="py-4 px-6 text-[#A0A7B5] text-center text-xs border-l border-white/5">{row.s}</td>
-                    <td className="py-4 px-6 text-[#A0A7B5] text-center text-xs border-l border-white/5">{row.a}</td>
                     <td className="py-4 px-6 text-[#F5F7FA] text-center font-medium bg-[#2B85EB]/[0.02] text-xs border-l border-white/5 relative">
                       {row.p === true ? <Check className="w-4 h-4 mx-auto text-[#2B85EB]" /> : row.p === false ? <span className="text-white/20">-</span> : row.p}
                     </td>
+                    <td className="py-4 px-6 text-[#A0A7B5] text-center text-xs border-l border-white/5">{row.s}</td>
+                    <td className="py-4 px-6 text-[#A0A7B5] text-center text-xs border-l border-white/5">{row.a}</td>
                   </tr>
                 ))}
               </tbody>
