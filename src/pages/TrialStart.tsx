@@ -1,3 +1,4 @@
+import { pixelTrack } from "../lib/metaPixel.js";
 import {useEffect,useRef,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
@@ -168,6 +169,8 @@ export default function TrialStart(){
         }
         setProblem(reasonToProblem(data.code,response.status));return;
       }
+      // Provisioning is not first access. The app confirms the actual 7-day start.
+      if (response.status === 201 && data.status === 'created') pixelTrack('TrialRequestConfirmed');
       await openAppAfterActivation();
     }catch{setProblem('network');}
     finally{setBusy(false);}
