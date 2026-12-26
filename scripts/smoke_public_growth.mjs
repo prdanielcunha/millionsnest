@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 
-const base = 'https://www.millionsnest.com';
+const base = process.env.CANDIDATE_URL || 'https://www.millionsnest.com';
+const requireConversion = process.env.VERIFY_CONVERSION_LANDING === '1';
 const verifyAuthentic = process.env.VERIFY_AUTHENTIC_PREVIEWS === '1';
 const verifyAuxiliary = process.env.VERIFY_AUTHENTIC_AUXILIARY === '1';
 const output = process.env.SMOKE_ARTIFACT_DIR || 'artifacts';
@@ -36,7 +37,11 @@ for (const profile of profiles) {
     if(verifyAuthentic) await visible(page.getByTestId('public-ms-dashboard').first());
     await checkWidth(); await shot('home');
     await go('/musicscale');
-    await visible(page.getByRole('heading',{name:/Organize seu louvor/}));
+    const heading = page.locator('#music-hero-title');
+    await visible(heading);
+    const isConversion = /Sua equipe pronta/.test(await heading.innerText());
+    if(requireConversion) assert.ok(isConversion, 'The approved conversion landing must be live');
+    else assert.match(await heading.innerText(), /Sua equipe pronta|Organize seu louvor/);
     const hero=page.getByRole('button',{name:'Começar meus 7 dias grátis',exact:true}).first();
     await visible(hero);
     await checkWidth(); await shot('landing');
@@ -72,11 +77,18 @@ for (const profile of profiles) {
     assert.equal(await note.textContent(),'A♭');
     await toolkit.getByRole('button',{name:'Restaurar tom'}).click();
     assert.equal(await note.textContent(),'G');
-    await hero.click();await page.waitForURL('**/trial');
-    await visible(page.getByRole('heading',{name:/Conheça o MusicScale por 7 dias/}));
-    await visible(page.getByText('Grátis para começar. Sem cartão.',{exact:true}));
-    await shot('trial');
-    await page.getByRole('button',{name:'Começar meus 7 dias grátis',exact:true}).click();
+    await hero.click();
+    if(isConversion) {
+      await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')==='/trial');
+      await visible(page.locator('input[type=email]'));
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('mn_musicscale_trial_after_login')),'1');
+    } else {
+      await page.waitForURL('**/trial');
+      await visible(page.getByRole('heading',{name:/Conheça o MusicScale por 7 dias/}));
+      await visible(page.getByText('Grátis para começar. Sem cartão.',{exact:true}));
+      await shot('trial');
+      await page.getByRole('button',{name:'Começar meus 7 dias grátis',exact:true}).click();
+    }
     await page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('next')==='/trial');
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('purchase_intent')),null);
     await shot('login');
@@ -84,6 +96,16 @@ for (const profile of profiles) {
     const plans=page.locator('#pricing-section').getByRole('button',{name:'Começar 7 dias grátis',exact:true});
     await visible(plans.first());
     assert.equal(await plans.count(),3);
+    if(isConversion) {
+      const pricing = page.locator('#pricing-section');
+      assert.deepEqual((await pricing.getByRole('heading',{name:/^(Pro|Starter|Advanced)$/i}).allTextContents()).map(t=>t.trim().toLowerCase()),['pro','starter','advanced']);
+      await visible(pricing.getByText('Recomendado',{exact:true}));
+      const contact = page.locator('a[href*="connect.millionsnest.com/api/core/support/contact"]').first();
+      const destination = new URL(await contact.getAttribute('href'));
+      assert.equal(destination.searchParams.get('product'),'musicscale');
+      assert.equal(destination.searchParams.get('topic'),'sales');
+      assert.equal(destination.searchParams.get('open'),'1');
+    }
     for(let i=0;i<3;i++){
       await plans.nth(i).click();await page.waitForURL('**/trial');
       await visible(page.getByRole('heading',{name:/Conheça o MusicScale por 7 dias/}));
