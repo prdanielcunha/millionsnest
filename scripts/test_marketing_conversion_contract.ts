@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { classifyMarketingConversion as classify, type ConversionEvidence } from '../src/server/services/MarketingConversionContract.js';
+const secret='qa-only-0123456789-0123456789-abcdef';
+const trial={kind:'trial',product:'musicscale',transition:'started',canonicalKey:'tenant-internal-123',occurredAt:1700000000000} as const;
+const paid={kind:'subscription',product:'musicscale',verifiedPaidInvoice:true,canonicalSubscriptionActive:true,firstPositivePaidInvoice:true,amountPaid:3490,currency:'BRL',canonicalKey:'subscription-internal-1',occurredAt:1700000000000} as const;
+for(const transition of ['pending','already_active','paid'] as const) assert.equal(classify({...trial,transition},secret),null);
+assert.equal(classify(trial,secret)?.event_name,'StartTrial');
+assert.equal(classify(trial,secret)?.event_id,classify(trial,secret)?.event_id);
+assert.equal(classify(paid,secret)?.event_name,'Subscribe');
+for(const override of [{verifiedPaidInvoice:false},{firstPositivePaidInvoice:false},{canonicalSubscriptionActive:false},{amountPaid:0}]) assert.equal(classify({...paid,...override} as ConversionEvidence,secret),null);
+assert.notEqual(classify(paid,secret)?.event_id,classify(trial,secret)?.event_id);
+assert.equal(classify(trial,'weak'),null);
+assert.ok(!JSON.stringify(classify(trial,secret)).includes(trial.canonicalKey));
+console.log('Conversion contract: real transitions only, stable opaque IDs, no raw identifiers, renewal/zero invoice rejection PASS');
