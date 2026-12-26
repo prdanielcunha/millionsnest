@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useTranslation, Trans } from "react-i18next";
-import { Navbar } from "../components/Navbar.js";
 import { MusicScaleGuidedDemo, RepertoireVisual } from "../components/MusicScaleGuidedDemo.js";
 import { Footer } from "../components/Footer.js";
-import { SalesChat } from "../components/SalesChat.js";
+import { pixelTrack } from "../lib/metaPixel.js";
+import { AdsConsent, DeviceShowcase, SaturdayPain, WhatsAppButton, WhatsAppFloating } from "../components/MusicScaleConversion.js";
 import { Pricing } from "../components/Pricing.js";
 import { MusicScaleGrowthShowcase } from "../components/MusicScaleGrowthShowcase.js";
+import { LanguageSwitcher } from "../components/LanguageSwitcher.js";
 import { MillionsNestLogo } from "../components/MillionsNestLogo.js";
-import { Play, CheckCircle2, ArrowRight, ChevronDown } from "lucide-react";
+import { CheckCircle2, ArrowRight, ChevronDown } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext.js";
 import { useOrganization } from "../contexts/OrganizationContext.js";
 import { isSubscriptionValid } from "../lib/subscriptionHelpers.js";
@@ -127,20 +128,15 @@ export function MusicScaleLanding() {
     });
 
     sessionStorage.removeItem("purchase_intent");
-    navigate('/trial');
-  };
-
-  const scrollToDemo = () => {
-    analytics.track('app_usage', {
-      app: 'musicscale',
-      userId: user?.uid,
-      organizationId: organization?.id,
-      metadata: { action: 'sales_demo_opened', source: 'sales_landing' }
-    });
-    const el = document.getElementById('musicscale-demo');
-    if (el) {
-      el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    sessionStorage.removeItem("purchase_app");
+    pixelTrack('TrialCtaClick');
+    if (!user) {
+      // Um clique a menos: vai direto ao login e o teste é ativado na volta.
+      sessionStorage.setItem('mn_musicscale_trial_after_login', '1');
+      navigate('/login?next=%2Ftrial');
+      return;
     }
+    navigate('/trial');
   };
 
   const demoSteps = [
@@ -153,8 +149,17 @@ export function MusicScaleLanding() {
   ];
 
   return (
-    <div className="min-h-screen font-sans overflow-x-hidden bg-[#050505] text-[#F5F7FA] selection:bg-[#2B85EB]/30 selection:text-white">
-      <Navbar />
+    <div className="min-h-screen font-sans overflow-x-hidden pb-20 md:pb-0 bg-[#050505] text-[#F5F7FA] selection:bg-[#2B85EB]/30 selection:text-white">
+      <header className="absolute inset-x-0 top-0 z-30 px-5 py-5 sm:px-8">
+        <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4">
+          <a href="/" className="shrink-0" aria-label="MillionsNest"><MillionsNestLogo markOnly className="h-8 w-8 sm:hidden" /><MillionsNestLogo className="hidden h-8 w-auto sm:block" /></a>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <LanguageSwitcher />
+            <a href="#pricing-section" className="hidden text-sm font-semibold text-[#B9C4D3] hover:text-white sm:block">{t('musicscale:conversion_plans')}</a>
+            <button type="button" onClick={handleStartTrial} className="min-h-11 rounded-xl bg-white px-3 sm:px-5 text-sm font-bold text-[#0B0F19] transition hover:bg-[#DCEBFF]">{t('musicscale:conversion_trial')}</button>
+          </div>
+        </div>
+      </header>
 
       {/* Hero Section — editorial layout, no autoplay or heavy screenshot */}
       <section className="relative isolate overflow-hidden px-5 pb-12 pt-28 sm:px-8 lg:pb-20 lg:pt-36" aria-labelledby="music-hero-title">
@@ -163,12 +168,12 @@ export function MusicScaleLanding() {
           <div className="min-w-0">
             <MusicScaleLogo className="mb-7" />
             <h1 id="music-hero-title" className="max-w-[700px] text-balance text-[clamp(2.45rem,5.1vw,4.85rem)] font-semibold leading-[1.04] tracking-[-.055em] text-white">
-              <Trans i18nKey="musicscale:hero_title" components={{1:<span className="text-[#86BCFF]"/>}} />
+              <Trans i18nKey="musicscale:conversion_hero" components={{1:<span className="text-[#86BCFF]"/>}} />
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[#B9C4D3] sm:text-lg">{t('musicscale:hero_subtitle')}</p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <button type="button" onClick={isSubscribed?handleLaunch:handleStartTrial} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#2475D1] px-5 py-3 text-base font-semibold text-white hover:bg-[#2067B9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{isSubscribed?t('musicscale:open_app'):t('musicscale:hero_cta_primary')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
-              <button type="button" onClick={scrollToDemo} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"><Play className="h-4 w-4" aria-hidden="true"/>{t('musicscale:hero_cta_secondary')}</button>
+              <WhatsAppButton className="min-h-14" />
             </div>
             <p className="mt-3 text-sm text-[#B9C4D3]">{t('musicscale:editorial_trial')}</p>
             <a href="/apps/musicscale/launch" className="group mt-5 flex min-h-14 items-center gap-3 rounded-2xl border border-[#86BCFF]/30 bg-[#101A2B] px-4 py-3 transition hover:border-[#86BCFF]/70 hover:bg-[#14233A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#86BCFF]">
@@ -190,6 +195,11 @@ export function MusicScaleLanding() {
           </div>
         </div>
       </section>
+
+
+      <SaturdayPain />
+
+      <DeviceShowcase onStart={handleStartTrial} />
 
       {/* App em Ação Demo */}
       <section id="musicscale-demo" className="scroll-mt-28 py-12 md:py-16 relative">
@@ -220,13 +230,6 @@ export function MusicScaleLanding() {
       </section>
 
       <MusicScaleGrowthShowcase onTrial={handleStartTrial} />
-
-      <div className="mx-auto max-w-6xl px-5 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-y border-white/10 py-5">
-          <MillionsNestLogo className="h-8 w-auto" />
-          <p className="max-w-xl text-sm leading-relaxed text-slate-300">{t('musicscale:brand_quote')}</p>
-        </div>
-      </div>
 
       {/* Guided onboarding & support — factual promises, plan-specific premium services remain separate */}
       <details className="mx-auto max-w-6xl px-5 py-4"><summary className="cursor-pointer rounded-xl border border-white/10 px-5 py-4 text-sm font-semibold text-white">{t("musicscale:editorial_more")}</summary>
@@ -270,6 +273,7 @@ export function MusicScaleLanding() {
       <div id="pricing-section" className="scroll-mt-24 pt-4 pb-8 bg-[#050505] relative">
         <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-[#0B0F19] to-transparent pointer-events-none" />
         <Pricing />
+        <div className="px-5 pt-8 text-center"><p className="mb-4 text-[#A0AFC2]">{t('musicscale:conversion_pricing_help')}</p><WhatsAppButton /></div>
       </div>
 
       {/* FAQ Específico */}
@@ -348,18 +352,14 @@ export function MusicScaleLanding() {
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </div>
             </button>
-            <a 
-              href="#precos"
-              className="w-full sm:w-auto px-10 py-5 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-lg font-bold rounded-2xl transition-all flex items-center justify-center backdrop-blur-md"
-            >
-              {t('musicscale:final_cta_secondary', 'Ver preços')}
-            </a>
+            <WhatsAppButton />
           </div>
         </div>
       </section>
 
       <Footer />
-      <SalesChat />
+      <WhatsAppFloating />
+      <AdsConsent />
     </div>
   );
 }
