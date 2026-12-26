@@ -70,6 +70,8 @@ jobs:
           VITE_APP_URL: https://www.millionsnest.com
           VITE_MUSICSCALE_APP_URL: https://musicscale.millionsnest.com/start
           VITE_NESTFINANCE_LAUNCH_ENABLED: "true"
+          VITE_META_PIXEL_ID: "1145149864797117"
+          VITE_META_PIXEL_ENABLED: ${{ vars.MUSICSCALE_META_PIXEL_ENABLED }}
         run: npm run build
 
       - name: Exclude server-only bundle from public Hosting

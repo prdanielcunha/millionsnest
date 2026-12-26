@@ -45,6 +45,8 @@ env:
   VITE_APP_URL: https://www.millionsnest.com
   VITE_MUSICSCALE_APP_URL: https://musicscale.millionsnest.com/start
   VITE_NESTFINANCE_LAUNCH_ENABLED: "true"
+  VITE_META_PIXEL_ID: "1145149864797117"
+  VITE_META_PIXEL_ENABLED: ${{ vars.MUSICSCALE_META_PIXEL_ENABLED }}
 
 jobs:
   deploy:
@@ -117,6 +119,8 @@ jobs:
             --build-arg VITE_APP_URL="https://www.millionsnest.com" \
             --build-arg VITE_MUSICSCALE_APP_URL="https://musicscale.millionsnest.com/start" \
             --build-arg VITE_NESTFINANCE_LAUNCH_ENABLED="true" \
+            --build-arg VITE_META_PIXEL_ID="$VITE_META_PIXEL_ID" \
+            --build-arg VITE_META_PIXEL_ENABLED="$VITE_META_PIXEL_ENABLED" \
             -t "$IMAGE" .
 
       - name: Local container smoke

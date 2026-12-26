@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { publicAttribution, safeReferrer } from '../src/lib/marketingAttribution.js';
+const url=(suffix='')=>new URL('https://www.millionsnest.com/musicscale'+suffix);
+assert.deepEqual(publicAttribution(url('?utm_source=facebook&utm_medium=paid_social&utm_campaign=123&utm_content=456&fbclid=aBc_123'), 'musicscale'), {product:'musicscale',content_category:'musicscale',utm_source:'facebook',utm_medium:'paid_social',utm_campaign:'123',utm_content:'456'});
+for (const suffix of ['?email=a@b.com','?utm_campaign=church-members','?utm_source=facebook&utm_source=meta','?uid=123','?utm_content=person','?fbclid=a%20b','#user@example.com','/private']) assert.equal(publicAttribution(url(suffix),'musicscale'),null,suffix);
+assert.equal(publicAttribution(new URL('https://www.millionsnest.com/login'),'musicscale'),null);
+assert.equal(safeReferrer('https://example.org/','https://www.millionsnest.com'),true);
+assert.equal(safeReferrer('https://example.org/members','https://www.millionsnest.com'),false);
+assert.equal(safeReferrer('https://www.millionsnest.com/?uid=123','https://www.millionsnest.com'),false);
+console.log('Marketing attribution: safe allowlist, route, duplicate and referrer tests PASS');

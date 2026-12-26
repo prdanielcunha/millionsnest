@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { officialSupportUrl } from '../lib/officialSupport.js';
-import { consent, initPixel, pixelConfigured, pixelTrack, setConsent, subscribeConsent } from '../lib/metaPixel.js';
+import { consent, enterMarketingPage, pixelConfigured, pixelTrack, setConsent, subscribeConsent } from '../lib/metaPixel.js';
 
 const contact = () => pixelTrack('Contact');
 
@@ -62,14 +62,15 @@ export function AdsConsent({ autoPrompt = true }: { autoPrompt?: boolean }) {
   const [choice, setChoice] = useState(consent);
   const [open, setOpen] = useState(false);
   useEffect(() => {
+    const leave = autoPrompt ? enterMarketingPage() : undefined;
     if (autoPrompt) {
-      initPixel(true);
       setOpen(pixelConfigured() && !consent());
     }
-    return subscribeConsent(() => {
+    const unsubscribe = subscribeConsent(() => {
       setChoice(consent());
       if (autoPrompt && !consent()) setOpen(pixelConfigured());
     });
+    return () => { unsubscribe(); leave?.(); };
   }, [autoPrompt]);
 
   const choose = (value: 'yes' | 'no') => {
