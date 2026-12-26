@@ -1,3 +1,4 @@
+# Match certified Playwright/WebKit runner and preserve the browser gate — 2026-12-26.
 # MusicScale conversion landing and recommended Pro presentation — 2026-12-26.
 # Institutional portfolio — MusicScale and Lumévia Studio; release through existing candidate browser gate.
 # Returning customer access: automatically verify candidate and published Hub entry.
@@ -78,10 +79,12 @@ jobs:
           rm -f dist/server.cjs
 
       - name: Validate customer access in real browsers before publication
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/mn-access-browser"
-          npm install --prefix "$RUNNER_TEMP/mn-access-browser" --no-save --no-audit --no-fund playwright@1.51.1
+          npm install --prefix "$RUNNER_TEMP/mn-access-browser" --no-save --no-audit --no-fund playwright@1.56.1
           cp scripts/smoke_candidate_app_access.mjs "$RUNNER_TEMP/mn-access-browser/"
           "$RUNNER_TEMP/mn-access-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/mn-preview.log" 2>&1 &
@@ -160,6 +163,7 @@ jobs:
 
       - name: Verify published customer app entry in real browsers
         env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
           CANDIDATE_URL: https://www.millionsnest.com
           LIVE_ACCESS_SMOKE: "1"
           SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/live-access-evidence
@@ -175,9 +179,11 @@ jobs:
           retention-days: 7
 
       - name: Verify actual public product previews in real browsers
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
           mkdir -p "$RUNNER_TEMP/mn-browser"
-          npm install --prefix "$RUNNER_TEMP/mn-browser" --no-save --no-audit --no-fund playwright@1.51.1
+          npm install --prefix "$RUNNER_TEMP/mn-browser" --no-save --no-audit --no-fund playwright@1.56.1
           cp scripts/smoke_public_growth.mjs "$RUNNER_TEMP/mn-browser/"
           "$RUNNER_TEMP/mn-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
           VERIFY_CONVERSION_LANDING=1 VERIFY_AUTHENTIC_PREVIEWS=1 VERIFY_AUTHENTIC_AUXILIARY=1 SMOKE_ARTIFACT_DIR="$GITHUB_WORKSPACE/browser-smoke-artifacts" node "$RUNNER_TEMP/mn-browser/smoke_public_growth.mjs"
