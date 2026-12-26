@@ -83,7 +83,16 @@ assert.match(guidedDemo, /overflow-x-auto/, 'mobile guided demo controls must sc
 
 assert.match(landing, /support_eyebrow/, 'MusicScale landing must explain guided setup');
 assert.match(landing, /support_premium_note/, 'premium setup must remain separate from standard support');
-assert.match(landing, /<SalesChat \/>/, 'MusicScale landing must offer existing pre-sales contact');
+const conversion = readFileSync('src/components/MusicScaleConversion.tsx', 'utf8');
+assert.match(landing, /<WhatsAppButton\s*\/>/, 'MusicScale landing must offer direct pre-sales contact');
+assert.match(conversion, /officialSupportUrl\([^;]*'musicscale'\)/, 'Sales contact must use the canonical product support URL');
+assert.match(conversion, /destination\.searchParams\.set\('topic', 'sales'\)/);
+assert.match(conversion, /destination\.searchParams\.set\('open', '1'\)/);
+assert.match(conversion, /target="_blank" rel="noopener noreferrer"/);
+assert.ok(pricing.indexOf('{/* PRO */}') < pricing.indexOf('{/* STARTER */}'), 'Pro must be the first plan in visual and keyboard order');
+assert.match(pt, /pricing_pro_badge: "Recomendado"/);
+assert.match(en, /pricing_pro_badge: "Recommended"/);
+assert.match(es, /pricing_pro_badge: "Recomendado"/);
 assert.match(landing, /faq_q9/, 'MusicScale must address onboarding and support objections');
 for (const [lang, source] of [['pt', pt], ['en', en], ['es', es]] as const) {
   for (const key of ['support_hero', 'support_title', 'support_step1_title', 'support_step2_title', 'support_step3_title', 'support_trial_title', 'support_premium_note', 'faq_q9', 'faq_a9']) {

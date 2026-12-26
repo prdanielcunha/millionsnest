@@ -103,6 +103,13 @@ try {
     await page.screenshot({path:out+'/'+locale+'-'+width+'-landing.png'});
     const widths=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,viewport:innerWidth}));
     assert.ok(widths.doc<=widths.viewport+2,JSON.stringify(widths));
+    // The recommendation must be first in DOM/keyboard order, and comparison columns must align.
+    const pricing = page.locator('#pricing-section');
+    const planHeadings = pricing.getByRole('heading',{name:/^(Pro|Starter|Advanced)$/i});
+    await planHeadings.first().scrollIntoViewIfNeeded();
+    assert.deepEqual((await planHeadings.allTextContents()).map(x=>x.trim().toLowerCase()), ['pro','starter','advanced']);
+    assert.ok(await pricing.getByText(locale==='en'?'Recommended':'Recomendado',{exact:true}).isVisible());
+    await page.screenshot({path:out+'/'+locale+'-'+width+'-pricing.png'});
     await heroAccess.click();
     await page.waitForURL(u=>u.pathname==='/login'&&u.searchParams.get('next')==='/apps/musicscale/launch');
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('purchase_intent')),null);
