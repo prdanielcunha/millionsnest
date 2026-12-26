@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Navbar } from "../components/Navbar.js";
+import { AdsConsent } from "../components/MusicScaleConversion.js";
 import { Footer } from "../components/Footer.js";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,7 @@ const contentMap: Record<string, TranslationBlock> = {
   pt: {
     title: "Política de Privacidade",
     tag: "Legal · Privacidade",
-    updatedAt: "Última atualização: 5 de outubro de 2026",
+    updatedAt: "Última atualização: 26 de dezembro de 2026",
     intro: "Esta Política explica como a MillionsNest trata dados pessoais no Hub e nos aplicativos do ecossistema, incluindo MusicScale e MillionsNest Connect, inclusive quando o Connect opera por canais oficiais como a Plataforma do WhatsApp Business.",
     sections: [
       {
@@ -69,13 +70,17 @@ const contentMap: Record<string, TranslationBlock> = {
       {
         h2: "12. Alterações desta Política e contato",
         body: "Podemos atualizar esta Política para refletir mudanças de produto, segurança, integrações ou requisitos legais. A versão pública mais recente permanece disponível nesta página. Para dúvidas de privacidade ou solicitações relacionadas a dados, utilize os canais oficiais de suporte da MillionsNest disponibilizados no produto ou no site."
+      },
+      {
+        h2: "13. Cookies de publicidade e Meta Pixel",
+        body: "Quando configurado, o site do MusicScale usa o Meta Pixel apenas após a sua autorização para medir a eficácia de anúncios e ações como visitas, cliques de contato e solicitações de avaliação. A Meta pode receber dados técnicos, como IP, navegador, URL da página e identificadores de cookies (por exemplo, _fbp e _fbc). Não enviamos nome, e-mail, telefone, identificadores de organização, conteúdo de mensagens ou dados de crença religiosa como parâmetros de eventos. Você pode recusar ou retirar a autorização a qualquer momento em Preferências de cookies, sem impedir o uso do serviço. Isso interrompe novos eventos de publicidade do nosso site; dados já recebidos pela Meta seguem as políticas dela. Consulte https://www.facebook.com/privacy/policy/ para mais informações."
       }
     ]
   },
   en: {
     title: "Privacy Policy",
     tag: "Legal · Privacy",
-    updatedAt: "Last updated: October 5, 2026",
+    updatedAt: "Last updated: December 26, 2026",
     intro: "This Policy explains how MillionsNest processes personal data across the Hub and ecosystem applications, including MusicScale and MillionsNest Connect, including when Connect operates through official channels such as the WhatsApp Business Platform.",
     sections: [
       {
@@ -125,13 +130,17 @@ const contentMap: Record<string, TranslationBlock> = {
       {
         h2: "12. Changes and contact",
         body: "We may update this Policy to reflect product, security, integration or legal changes. The latest public version remains available on this page. For privacy questions or data requests, use the official MillionsNest support channels available in the product or website."
+      },
+      {
+        h2: "13. Advertising cookies and Meta Pixel",
+        body: "When configured, the MusicScale website uses Meta Pixel only after you authorize it to measure ad effectiveness and actions such as visits, contact clicks and trial requests. Meta may receive technical data such as IP address, browser, page URL and cookie identifiers (for example, _fbp and _fbc). We do not send names, email addresses, phone numbers, organization identifiers, message content or religious beliefs as event parameters. You may decline or withdraw consent at any time in Cookie preferences without losing access to the service. This stops new advertising events from our website; data previously received by Meta remains subject to its policies. See https://www.facebook.com/privacy/policy/ for details."
       }
     ]
   },
   es: {
     title: "Política de Privacidad",
     tag: "Legal · Privacidad",
-    updatedAt: "Última actualización: 5 de octubre de 2026",
+    updatedAt: "Última actualización: 26 de diciembre de 2026",
     intro: "Esta Política explica cómo MillionsNest trata datos personales en el Hub y en las aplicaciones del ecosistema, incluyendo MusicScale y MillionsNest Connect, incluso cuando Connect opera mediante canales oficiales como la Plataforma de WhatsApp Business.",
     sections: [
       {
@@ -181,6 +190,10 @@ const contentMap: Record<string, TranslationBlock> = {
       {
         h2: "12. Cambios y contacto",
         body: "Podemos actualizar esta Política para reflejar cambios de producto, seguridad, integración o requisitos legales. La versión pública más reciente permanecerá disponible en esta página. Para dudas de privacidad o solicitudes de datos, utilice los canales oficiales de soporte de MillionsNest disponibles en el producto o sitio."
+      },
+      {
+        h2: "13. Cookies publicitarias y Pixel de Meta",
+        body: "Cuando está configurado, el sitio de MusicScale utiliza el Pixel de Meta solo después de tu autorización para medir la eficacia de los anuncios y acciones como visitas, clics de contacto y solicitudes de prueba. Meta puede recibir datos técnicos como IP, navegador, URL de la página e identificadores de cookies (por ejemplo, _fbp y _fbc). No enviamos nombres, correos, teléfonos, identificadores de organización, contenido de mensajes ni creencias religiosas como parámetros de eventos. Puedes rechazar o retirar tu autorización en cualquier momento en Preferencias de cookies sin perder el acceso al servicio. Esto detiene nuevos eventos publicitarios de nuestro sitio; los datos ya recibidos por Meta se rigen por sus políticas. Consulta https://www.facebook.com/privacy/policy/ para más información."
       }
     ]
   }
@@ -236,6 +249,7 @@ export function Privacy() {
         </div>
       </main>
 
+      <AdsConsent autoPrompt={false} />
       <Footer />
     </div>
   );
