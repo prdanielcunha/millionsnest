@@ -10,6 +10,7 @@ import { isCanonicalGlobalRole, isGlobalPrivilegedUser } from "../lib/permission
 import { CommercialCatalogPanel } from "../components/admin/CommercialCatalogPanel.js";
 import { ConnectCatalogDraftPanel } from "../components/admin/ConnectCatalogDraftPanel.js";
 import { GrowthFunnelPanel } from "../components/admin/GrowthFunnelPanel.js";
+import { CeoAssistantPanel } from "../components/admin/CeoAssistantPanel.js";
 
 function resolveUserOrganizationContextLocal(
   userId: string,
@@ -142,7 +143,7 @@ export function EcosystemAdmin() {
   const [analyticsEvents, setAnalyticsEvents] = useState<any[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [activeTab, setActiveTab] = useState<'users' | 'organizations' | 'analytics' | 'commercial'>(
+  const [activeTab, setActiveTab] = useState<'users' | 'organizations' | 'analytics' | 'commercial' | 'ceo-assistant'>(
     () => location.pathname === '/admin/ecosystem/organizations' ? 'organizations' : 'users'
   );
   // A direct mobile link must arrive on the organizations tab, not the default users tab.
@@ -846,6 +847,7 @@ export function EcosystemAdmin() {
               Analytics e Growth
             </button>
             <button onClick={()=>setActiveTab('commercial')} className={`flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-medium md:w-full ${activeTab === 'commercial' ? 'bg-[#2B85EB]/10 text-[#2B85EB]' : 'text-[#A0A7B5] hover:bg-white/5'}`}> <Layers className="w-4 h-4"/> Central Comercial</button>
+            <button onClick={()=>setActiveTab('ceo-assistant')} className={`flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-medium md:w-full ${activeTab === 'ceo-assistant' ? 'bg-[#2B85EB]/10 text-[#2B85EB]' : 'text-[#A0A7B5] hover:bg-white/5'}`}> <Shield className="w-4 h-4"/> Painel CEO</button>
           </div>
 
           {/* Main Content */}
@@ -1313,6 +1315,7 @@ export function EcosystemAdmin() {
             )}
 
             {activeTab === 'commercial' && <div className="space-y-6"><CommercialCatalogPanel user={user}/>{user && isCanonicalGlobalRole(profile?.systemRole) && <ConnectCatalogDraftPanel key={user.uid} user={user}/>}</div>}
+            {activeTab === 'ceo-assistant' && <CeoAssistantPanel profile={profile} organizations={organizations} />}
             {activeTab === 'analytics' && (
               <div className="space-y-6">
                 <GrowthFunnelPanel user={user} onRecentEvents={setAnalyticsEvents} />
