@@ -171,7 +171,7 @@ class AnalyticsManager {
         metadata.source === 'domingo_pronto' &&
         ['domingo', 'santa-ceia', 'jovens', 'familia', 'missoes'].includes(metadata.culto) &&
         ['0', '1-3', '4-6', '7-9', '10-12'].includes(metadata.faixa) &&
-        ['clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal', 'imagem', 'acervo', 'performance', 'ensaio', 'biblioteca', 'kit_pastor'].includes(metadata.recurso);
+        ['clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal', 'imagem', 'acervo', 'performance', 'ensaio', 'biblioteca', 'kit_pastor', 'demo_transposicao', 'demo_presenca', 'demo_ia'].includes(metadata.recurso);
 
       return openedDemo || selectedStep || domingoPronto || domingoProntoTravado;
     }
