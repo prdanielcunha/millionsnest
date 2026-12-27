@@ -1,0 +1,120 @@
+name: Biblioteca Viva bounded one-time recovery export
+on:
+  push:
+    branches: [production]
+    paths:
+      - '.github/workflows/library-viva-one-time-recovery-export.yml'
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: library-viva-one-time-recovery-export
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Authenticate with existing MillionsNest production WIF
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/mn-prod-github/providers/github
+          service_account: mn-web-deployer@millionsnest.iam.gserviceaccount.com
+      - name: Bound scope, export only the affected collections, verify managed manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess, time, urllib.request, urllib.error, urllib.parse
+          PROJECT='millionsnest'
+          PROJECT_NUMBER='555464791734'
+          DATABASE='projects/millionsnest/databases/(default)'
+          BUCKET='millionsnest-musicscale-backups-555464791734'
+          PREFIX='library-viva-20261227'
+          LIMIT=50000
+          # Only collections touched by the planned migrations and their source,
+          # consent and rights dependencies. No whole-ecosystem dump.
+          GROUPS=['globalSongs','scales','songs','scaleReaderRevisions',
+                  'globalCurationAudit','globalLibraryContributionOrigins',
+                  'globalLibraryProvenanceMigrationReceipts','scaleReaderMigrationReceipts',
+                  'globalLibraryRightsGrants','globalLibrarySharingPreferences']
+          FS='https://firestore.googleapis.com/v1/'
+          GCS='https://storage.googleapis.com/storage/v1/'
+          token=subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip()
+          def api(url, body=None, allow_missing=False):
+              req=urllib.request.Request(url,
+                  data=json.dumps(body).encode() if body is not None else None,
+                  headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+                  method='POST' if body is not None else 'GET')
+              try:
+                  with urllib.request.urlopen(req,timeout=60) as res:
+                      return json.load(res)
+              except urllib.error.HTTPError as error:
+                  if allow_missing and error.code==404:
+                      return None
+                  # Do not print response bodies: they could contain private data.
+                  raise RuntimeError('Google Cloud request failed with HTTP '+str(error.code)) from None
+          assert len(GROUPS)==len(set(GROUPS)) and all(x for x in GROUPS)
+          db=api(FS+DATABASE)
+          assert db['name']==DATABASE and db['locationId']=='nam5'
+          counts={}
+          for group in GROUPS:
+              result=api(FS+DATABASE+'/documents:runAggregationQuery',{
+                  'structuredAggregationQuery':{
+                      'structuredQuery':{'from':[{'collectionId':group,'allDescendants':True}],
+                                         'limit':LIMIT+1},
+                      'aggregations':[{'alias':'count','count':{}}]}})
+              values=[int(x['result']['aggregateFields']['count']['integerValue'])
+                      for x in result if 'result' in x]
+              assert len(values)==1
+              counts[group]=values[0]
+          print(json.dumps({'scopeCounts':counts,'limit':LIMIT},sort_keys=True))
+          assert sum(counts.values())<=LIMIT, 'Document count exceeds conservative export budget; no bucket or export created.'
+          bucket_url=GCS+'b/'+BUCKET
+          bucket=api(bucket_url,allow_missing=True)
+          if bucket is None:
+              bucket=api(GCS+'b?project='+PROJECT,{
+                  'name':BUCKET,'location':'US','storageClass':'STANDARD',
+                  'iamConfiguration':{'uniformBucketLevelAccess':{'enabled':True},
+                                      'publicAccessPrevention':'enforced'},
+                  'labels':{'purpose':'musicscale-backup'}})
+          def verify_bucket(bucket):
+              iam=bucket['iamConfiguration']
+              assert str(bucket['projectNumber'])==PROJECT_NUMBER
+              assert bucket['name']==BUCKET and bucket['location'].upper()=='US'
+              assert bucket.get('labels',{}).get('purpose')=='musicscale-backup'
+              assert iam['uniformBucketLevelAccess']['enabled'] is True
+              assert iam['publicAccessPrevention']=='enforced'
+              assert not bucket.get('billing',{}).get('requesterPays',False)
+          verify_bucket(api(bucket_url))
+          # Stable prefix prevents duplicate paid exports if the workflow is rerun.
+          objects=api(bucket_url+'/o?'+urllib.parse.urlencode({'prefix':PREFIX+'/','maxResults':1}))
+          assert not objects.get('items'), 'Existing or partial export: inspect it instead of overwriting or rerunning.'
+          uri='gs://'+BUCKET+'/'+PREFIX
+          started=api(FS+DATABASE+':exportDocuments',{'collectionIds':GROUPS,'outputUriPrefix':uri})
+          operation=started.get('name','')
+          assert operation.startswith(DATABASE+'/operations/'), 'Unexpected export operation identity'
+          print('Export operation started; no customer content in logs.')
+          for _ in range(225):
+              op=api(FS+operation)
+              if op.get('done'):
+                  break
+              time.sleep(10)
+          else:
+              raise RuntimeError('Export still running; inspect existing operation; do not start another export.')
+          assert not op.get('error'), 'Managed export returned an error.'
+          assert op.get('response',{}).get('outputUriPrefix','').rstrip('/')==uri
+          manifest=PREFIX+'/'+PREFIX+'.overall_export_metadata'
+          manifest_meta=api(bucket_url+'/o/'+urllib.parse.quote(manifest,safe=''))
+          assert int(manifest_meta['size'])>0 and manifest_meta['bucket']==BUCKET
+          verify_bucket(api(bucket_url))
+          report={'scopeCountsBeforeExport':counts,'backupRef':uri,'operation':operation,
+                  'manifestGeneration':manifest_meta['generation'],'manifestBytes':int(manifest_meta['size']),
+                  'managedExportCompleted':True,'privateBucketVerified':True,
+                  'pointInTimeSnapshot':False,'restoreTestPerformed':False,'firestoreDataWritten':False,
+                  'note':'One-time managed export; not approval for migration. A restore rehearsal and matching dry-run remain required.'}
+          print(json.dumps(report,indent=2))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## Biblioteca Viva recovery export\n\n```json\n'+json.dumps(report,indent=2)+'\n```\n')
+          PY
