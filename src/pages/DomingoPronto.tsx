@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
@@ -22,9 +22,12 @@ import {
   CalendarCheck,
   Library,
   Sparkles,
+  ArrowDownUp,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { analytics } from '../lib/analytics.js';
+import { AuthenticPerformance } from '../components/MusicScaleAuthenticPreview.js';
 import { useAuth } from '../contexts/AuthContext.js';
 import { gerarImagemCulto } from '../lib/domingoProntoImagem.js';
 import {
@@ -376,6 +379,270 @@ function ProntidaoDomingo({
   );
 }
 
+type RecursoDemo = 'demo_transposicao' | 'demo_presenca' | 'demo_ia';
+
+
+const EQUIPE_DEMO = [
+  { nome: 'Marina', funcao: 'vocal' },
+  { nome: 'Rafael', funcao: 'guitarra' },
+  { nome: 'Beatriz', funcao: 'teclado' },
+  { nome: 'Thiago', funcao: 'bateria' },
+];
+
+const PEDIDOS_IA_DEMO = [
+  {
+    chip: 'Monta o domingo',
+    resposta:
+      'Posso montar a partir da escala fixa da sua equipe: abertura, adoração, ceia e encerramento. Quer ver a prévia antes de salvar?',
+  },
+  {
+    chip: 'Troca a música da ceia',
+    resposta:
+      'Encontrei opções no repertório da sua igreja para o momento da ceia. Escolha uma e eu mostro a prévia da troca, sem mexer em nada ainda.',
+  },
+  {
+    chip: 'Quem ainda não confirmou?',
+    resposta:
+      'Faltam 2 confirmações para domingo. Quer que eu mostre quem são, para você cuidar disso sem precisar cobrar no grupo?',
+  },
+];
+
+function CardAnuncio({
+  icone: Icone,
+  dor,
+  titulo,
+  texto,
+  children,
+  className = '',
+}: {
+  icone: typeof Music2;
+  dor: string;
+  titulo: string;
+  texto: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <article className={`relative flex min-w-0 flex-col overflow-hidden rounded-[24px] border border-violet-300/[.18] bg-white/[.035] p-5 backdrop-blur ${className}`}>
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-[3px]"
+        style={{ background: GRADIENTE }}
+      />
+      <div className="flex items-center gap-2.5">
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-300/[.22] bg-cyan-400/[.07]"
+          aria-hidden="true"
+        >
+          <Icone className="h-4 w-4 text-cyan-200" />
+        </span>
+        <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-fuchsia-300">
+          {dor}
+        </p>
+      </div>
+      <h3 className="mt-3 text-[17px] font-bold leading-snug tracking-[-.015em]">{titulo}</h3>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-[#A7B4CC]">{texto}</p>
+      <div className="mt-4 flex flex-1 flex-col rounded-2xl border border-sky-200/[.12] bg-[#020617]/50 p-4">
+        {children}
+      </div>
+    </article>
+  );
+}
+
+function CardsAnuncioMusicScale({
+  onDemo,
+  onTestar,
+}: {
+  onDemo: (recurso: RecursoDemo) => void;
+  onTestar: () => void;
+}) {
+  const [confirmados, setConfirmados] = useState(1);
+  const [pedidoIa, setPedidoIa] = useState(0);
+
+  const simularPresenca = () => {
+    setConfirmados((atual) => (atual >= EQUIPE_DEMO.length ? 1 : atual + 1));
+    onDemo('demo_presenca');
+  };
+
+  return (
+    <section aria-labelledby="cards-anuncio-titulo" className="mt-12">
+      <style>{`@keyframes dp-demo-in{from{opacity:.2;transform:translateY(5px)}to{opacity:1;transform:none}}.dp-demo-in{animation:dp-demo-in .35s ease both}@media (prefers-reduced-motion:reduce){.dp-demo-in{animation:none}}`}</style>
+      <div className="flex items-center gap-2.5">
+        <img src="/brand/musicscale/v1/mark-192.png" alt="" className="h-8 w-8 shrink-0 object-contain" />
+        <div className="min-w-0">
+          <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-cyan-300">
+            Conheça o MusicScale
+          </p>
+          <h2 id="cards-anuncio-titulo" className="mt-0.5 text-xl font-extrabold tracking-[-.025em] sm:text-2xl">
+            O que muda quando a escala vive no app
+          </h2>
+        </div>
+      </div>
+      <p className="mt-2.5 max-w-[560px] text-sm leading-relaxed text-[#A7B4CC]">
+        Toque e experimente três demonstrações rápidas. Seu culto gratuito continua
+        aqui, montado e pronto para compartilhar, sem nenhum bloqueio.
+      </p>
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        <CardAnuncio
+          icone={ArrowDownUp}
+          dor="O tom mudou 5 minutos antes do culto?"
+          titulo="Experimente mudar o tom agora"
+          texto="Demonstração interativa com acordes de exemplo, sem cadastro. É a mesma experiência do site do MusicScale: a cifra inteira muda de tom na hora e toda a equipe vê a versão certa."
+          className="lg:col-span-2"
+        >
+          <div
+            className="mx-auto w-full max-w-[560px] [&_button]:min-h-11 [&_button]:min-w-11"
+            onClickCapture={(evento) => {
+              if ((evento.target as HTMLElement).closest('button')) onDemo('demo_transposicao');
+            }}
+          >
+            <AuthenticPerformance interactive />
+          </div>
+          <button
+            type="button"
+            onClick={onTestar}
+            className={`mx-auto mt-4 inline-flex min-h-11 w-full max-w-[560px] items-center justify-center gap-1.5 rounded-xl border border-cyan-300/[.3] bg-cyan-400/[.07] px-3.5 text-[13px] font-extrabold text-cyan-50 transition hover:bg-cyan-400/[.13] ${FOCO}`}
+          >
+            Teste de 7 dias, sem cartão
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </CardAnuncio>
+
+        <CardAnuncio
+          icone={UserCheck}
+          dor="Quem confirmou? E quem só visualizou?"
+          titulo="A equipe confirma, você respira"
+          texto="No MusicScale, cada pessoa confirma presença na própria escala e você enxerga quem falta antes do ensaio — cuidado com a equipe, sem cobrança no grupo."
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="rounded-full border border-fuchsia-300/[.3] bg-fuchsia-400/[.08] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[.12em] text-fuchsia-200">
+              Simulação
+            </span>
+            <span aria-live="polite" className="text-xs font-semibold text-cyan-100">
+              {confirmados} de {EQUIPE_DEMO.length} confirmados
+            </span>
+          </div>
+          <div
+            className="mt-3 h-2 overflow-hidden rounded-full bg-white/[.07]"
+            role="progressbar"
+            aria-valuenow={confirmados}
+            aria-valuemin={0}
+            aria-valuemax={EQUIPE_DEMO.length}
+            aria-label={`Simulação de presença: ${confirmados} de ${EQUIPE_DEMO.length} confirmados`}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-500"
+              style={{ width: `${(confirmados / EQUIPE_DEMO.length) * 100}%`, background: GRADIENTE }}
+            />
+          </div>
+          <ul className="mt-3 space-y-1" aria-label="Equipe de exemplo confirmando presença">
+            {EQUIPE_DEMO.map((pessoa, indice) => {
+              const confirmado = indice < confirmados;
+              return (
+                <li
+                  key={pessoa.nome}
+                  className="flex min-h-11 items-center gap-2.5 rounded-xl px-2 py-1.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white transition ${
+                      confirmado ? '' : 'bg-white/[.08] text-[#8FA1BD]'
+                    }`}
+                    style={confirmado ? { background: GRADIENTE } : undefined}
+                  >
+                    {pessoa.nome[0]}
+                  </span>
+                  <span className="min-w-0 flex-1 text-[13px] leading-snug">
+                    <span className="font-semibold text-blue-50">{pessoa.nome}</span>
+                    <span className="text-[#8FA1BD]"> · {pessoa.funcao}</span>
+                  </span>
+                  {confirmado ? (
+                    <span
+                      key={`ok-${confirmados}`}
+                      className="dp-demo-in inline-flex shrink-0 items-center gap-1 rounded-full border border-cyan-300/[.3] bg-cyan-400/[.09] px-2.5 py-1 text-[11px] font-extrabold text-cyan-100"
+                    >
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                      Confirmado
+                    </span>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-200/[.16] px-2.5 py-1 text-[11px] font-semibold text-[#8FA1BD]">
+                      <Clock3 className="h-3 w-3" aria-hidden="true" />
+                      Aguardando
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mb-4 mt-2 text-[11px] leading-relaxed text-[#8FA1BD]">
+            Nomes fictícios, só para você sentir como é saber quem vem.
+          </p>
+          <button
+            type="button"
+            onClick={simularPresenca}
+            className={`mt-auto inline-flex min-h-11 items-center justify-center gap-1.5 self-start rounded-xl border border-cyan-300/[.3] bg-cyan-400/[.07] px-3.5 text-[13px] font-extrabold text-cyan-50 transition hover:bg-cyan-400/[.13] ${FOCO}`}
+          >
+            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            {confirmados >= EQUIPE_DEMO.length
+              ? 'Simular de novo'
+              : 'Simular próxima confirmação'}
+          </button>
+        </CardAnuncio>
+
+        <CardAnuncio
+          icone={Sparkles}
+          dor="Sábado à noite, montando tudo sozinho?"
+          titulo="Peça ao assistente, confirme a prévia"
+          texto="No MusicScale, o assistente ajuda a criar a partir das escalas e do repertório da sua igreja — e nada é aplicado sem você ver a prévia e confirmar."
+        >
+          <span className="self-start rounded-full border border-fuchsia-300/[.3] bg-fuchsia-400/[.08] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[.12em] text-fuchsia-200">
+            Exemplo de conversa
+          </span>
+          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Pedidos de exemplo ao assistente">
+            {PEDIDOS_IA_DEMO.map((pedido, indice) => (
+              <button
+                key={pedido.chip}
+                type="button"
+                aria-pressed={pedidoIa === indice}
+                onClick={() => {
+                  setPedidoIa(indice);
+                  onDemo('demo_ia');
+                }}
+                className={`min-h-11 rounded-full border px-3.5 text-[13px] font-bold transition ${FOCO} ${
+                  pedidoIa === indice
+                    ? 'border-transparent text-white'
+                    : 'border-sky-200/[.2] bg-white/[.05] text-blue-50 hover:bg-white/[.09]'
+                }`}
+                style={pedidoIa === indice ? { background: GRADIENTE } : undefined}
+              >
+                {pedido.chip}
+              </button>
+            ))}
+          </div>
+          <div aria-live="polite" className="mt-3.5 flex items-start gap-2.5">
+            <img
+              src="/brand/musicscale/v1/mark-192.png"
+              alt=""
+              className="mt-0.5 h-7 w-7 shrink-0 object-contain"
+            />
+            <p
+              key={pedidoIa}
+              className="dp-demo-in min-w-0 flex-1 rounded-2xl rounded-tl-md border border-violet-300/[.2] bg-violet-500/[.08] px-3.5 py-3 text-[13px] leading-relaxed text-blue-50"
+            >
+              {PEDIDOS_IA_DEMO[pedidoIa].resposta}
+            </p>
+          </div>
+          <p className="mt-auto pt-4 text-[11px] leading-relaxed text-[#8FA1BD]">
+            Isto é um exemplo gravado, não a IA ao vivo. No app, o assistente
+            trabalha com os dados da sua igreja e sempre pede sua confirmação.
+          </p>
+        </CardAnuncio>
+      </div>
+    </section>
+  );
+}
+
 export function DomingoPronto() {
   const { search } = useLocation();
   const estadoDoLink = useMemo(
@@ -712,6 +979,12 @@ export function DomingoPronto() {
 
   const usarKitPastor = () => {
     registrar('domingo_pronto_locked_feature', culto, musicas.length, 'kit_pastor');
+  };
+
+  // Toque nos cards de anúncio interativos: só qual demonstração foi usada,
+  // sem nenhum dado da pessoa ou das músicas dela.
+  const tocarDemo = (recurso: RecursoDemo) => {
+    registrar('domingo_pronto_locked_feature', culto, musicas.length, recurso);
   };
 
   const salvarCultoAtual = async (usuario = user) => {
@@ -1456,6 +1729,10 @@ export function DomingoPronto() {
               )}
             </section>
           </div>
+
+          {gerado && musicas.length > 0 && (
+            <CardsAnuncioMusicScale onDemo={tocarDemo} onTestar={salvarNoMusicScale} />
+          )}
 
           <section
             aria-label="Como funciona"
