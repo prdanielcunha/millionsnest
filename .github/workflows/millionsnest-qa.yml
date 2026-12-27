@@ -3,6 +3,7 @@ name: MillionsNest QA
 on:
   pull_request:
     branches:
+      - main
       - production
   push:
     branches:

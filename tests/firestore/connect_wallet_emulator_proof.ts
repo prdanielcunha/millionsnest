@@ -2,6 +2,11 @@
  * No provider, Stripe, cloud credential or real account is permitted.
  */
 import assert from 'node:assert/strict';
+import { createConnectSandboxCheckout,type SandboxCheckoutPort } from '../../src/server/services/connectSandboxCheckout.ts';
+import { buildApprovedConnectPlanningDraft } from '../../src/server/services/connectApprovedDraft.ts';
+import { createConnectCatalogDraftStore } from '../../src/server/services/connectCatalogDraftStore.ts';
+import { createHash } from 'node:crypto';
+import { createConnectPreparedWalletPorts, preparedOperationId, connectOperationEvidenceKey, connectOperationEvidenceFingerprint, CONNECT_PREPARED_TASK_ROOT, CONNECT_EVIDENCE_ROOT, CONNECT_POLICY_ROOT } from '../../src/server/services/connectPreparedWalletAuthority.ts';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
@@ -460,6 +465,195 @@ try {
     await assertFails(setDoc(doc(issuanceClient,ref.path),{status:'approved'}));
   }
   console.log('PASS actual transactional approved issuance, replay, conflict, expiry, lot limit and client isolation');
+
+  // End-to-end in the emulator: issued lot -> canonical grant -> prepared
+  // operation -> exact verified evidence -> settlement -> fresh Hub balance.
+  // The evidence writer is a synthetic fixture, not a real provider.
+  const issuedScope={walletId:issueWallet.id,actorRef:'issuer-actor',appId:'nestbalance'};
+  const issuedSelection={appId:'nestbalance',holder:{kind:'personal' as const,ref:'issuer-user'}};
+  const issuedIdentity={uid:'issuer-user',authTimeSeconds:100,selection:issuedSelection};
+  await db.collection('users').doc('issuer-user').set({status:'active',nestBalanceRevokedBeforeSeconds:0});
+  const issuedGrant=db.collection(CONNECT_ACCESS_ROOT).doc(connectCommercialAccessKey('issuer-user','nestbalance','personal','issuer-user'));
+  await issuedGrant.set({schemaVersion:1,status:'active',uid:'issuer-user',appId:'nestbalance',holderKind:'personal',holderRef:'issuer-user',walletId:issueWallet.id,actorRef:issuedScope.actorRef,readUsage:true,spendUsage:false,expiresAtMs:8000});
+  const preparedPolicy={allowOrganization:false,allowNestBalance:true};
+  const readIssued=createConnectCommercialUsageRead(db,preparedPolicy);
+  const balance=async()=>{
+    const r=await readIssued({...issuedIdentity,nowMs:300,maxLots:10});
+    if(r.kind!=='authorized')throw Error('expected authorized read');
+    return buildConnectUsageSnapshot({scope:r.scope,lots:r.lots,complete:true,nowMs:300,validUntilMs:400,maxLots:10});
+  };
+  const beforeIssued=await balance();
+  const preparedKeys=budgetScopes.map(scope=>'prepared_'+scope);
+  for(const [i,k] of preparedKeys.entries())await db.collection(CONNECT_BUDGET_ROOT).doc(k).set({key:k,scope:budgetScopes[i],periodId:'prepared_period',currency:'BRL',unit:'micro-BRL',limit:0,reserved:0,incurred:0});
+  const policyRef=db.collection(CONNECT_POLICY_ROOT).doc('prepared-v1');
+  await policyRef.set({schemaVersion:1,status:'active',version:'prepared-v1',allowZeroCost:true,expiresAtMs:900});
+  const preparedRequest={scope:issuedScope,idempotencyKey:'prepared-1',correlationId:'prepared-correlation',requestFingerprint:'b'.repeat(64),channel:'whatsapp' as const,demand:amount(1,0,0)};
+  const preparedId=preparedOperationId(preparedRequest);
+  const preparedRef=db.collection(CONNECT_PREPARED_TASK_ROOT).doc(preparedId);
+  const preparedFingerprint=createHash('sha256').update(JSON.stringify([preparedRequest.requestFingerprint,preparedRequest.correlationId,preparedRequest.channel,...Object.values(preparedRequest.demand)])).digest('hex');
+  const preparedDoc={schemaVersion:1,status:'prepared',operationId:preparedId,uid:'issuer-user',selection:issuedSelection,scope:issuedScope,correlationId:preparedRequest.correlationId,fingerprint:preparedFingerprint,expiresAtMs:800,policyVersion:'prepared-v1',budgetKeys:preparedKeys,costKnown:true,costCeiling:0};
+  await preparedRef.set(preparedDoc);
+  const preparedPorts=createConnectPreparedWalletPorts(db,{enabled:true,identity:issuedIdentity,policy:preparedPolicy,now:()=>300});
+  const preparedStore=createConnectWalletFirestoreStore(db,preparedPorts);
+  await assert.rejects(preparedStore.reserve(preparedRequest),/WALLET_ADMISSION_DENIED/);
+  await issuedGrant.update({spendUsage:true});
+  await assert.rejects(createConnectWalletFirestoreStore(db,createConnectPreparedWalletPorts(db,{enabled:false,identity:issuedIdentity,policy:preparedPolicy,now:()=>300})).reserve(preparedRequest),/WALLET_ADMISSION_DENIED/);
+  await preparedRef.update({costKnown:false});
+  await assert.rejects(preparedStore.reserve(preparedRequest),/WALLET_ADMISSION_DENIED/);
+  await preparedRef.set(preparedDoc);
+  await assert.rejects(preparedStore.reserve({...preparedRequest,demand:amount(2)}),/WALLET_ADMISSION_DENIED/);
+  const preparedReservation=await preparedStore.reserve(preparedRequest);
+  assert.equal(preparedReservation.created,true);
+  assert.equal((await balance()).meters.messages.available,beforeIssued.meters.messages.available-1);
+  const evidenceFor=async(event:Parameters<typeof connectOperationEvidenceFingerprint>[0])=>{
+    const ref=db.collection(CONNECT_EVIDENCE_ROOT).doc(connectOperationEvidenceKey(preparedId,event.eventId));
+    await ref.set({schemaVersion:1,status:'verified',operationId:preparedId,eventId:event.eventId,correlationId:preparedRequest.correlationId,scope:issuedScope,fingerprint:connectOperationEvidenceFingerprint(event)});
+    return ref;
+  };
+  const preparedDispatch={kind:'dispatch' as const,eventId:'prepared-dispatch',expectedRevision:0,dispatchRef:'prepared-provider-reference'};
+  await assert.rejects(preparedStore.apply(issuedScope,preparedId,preparedDispatch),/WALLET_EVENT_DENIED/);
+  const dispatchEvidence=await evidenceFor(preparedDispatch);
+  await issuedGrant.update({spendUsage:false});
+  await assert.rejects(preparedStore.apply(issuedScope,preparedId,preparedDispatch),/WALLET_EVENT_DENIED/);
+  await issuedGrant.update({spendUsage:true});
+  await policyRef.update({status:'revoked'});
+  await assert.rejects(preparedStore.apply(issuedScope,preparedId,preparedDispatch),/WALLET_EVENT_DENIED/);
+  await policyRef.update({status:'active'});
+  await preparedStore.apply(issuedScope,preparedId,preparedDispatch);
+  await issuedGrant.update({spendUsage:false});
+  const preparedSettlement={kind:'settle' as const,eventId:'prepared-settle',expectedRevision:1,dispatchRef:preparedDispatch.dispatchRef,consumed:amount(1)};
+  await evidenceFor(preparedSettlement);
+  await assert.rejects(preparedStore.apply(issuedScope,preparedId,{...preparedSettlement,consumed:amount()}),/WALLET_EVENT_DENIED/);
+  await preparedStore.apply(issuedScope,preparedId,preparedSettlement);
+  const preparedCost={eventId:'prepared-cost',outcome:{known:true as const,incurred:0}};
+  await evidenceFor(preparedCost);
+  await preparedStore.reconcileCost(issuedScope,preparedId,preparedCost);
+  assert.equal((await balance()).meters.messages.consumed,beforeIssued.meters.messages.consumed+1);
+  for(const ref of [preparedRef,policyRef,dispatchEvidence]){
+    await assertFails(getDoc(doc(issuanceClient,ref.path)));
+    await assertFails(setDoc(doc(issuanceClient,ref.path),{status:'active'}));
+  }
+  console.log('PASS canonical grant and prepared task admission, verified evidence, issued-lot spend and fresh read');
+
+  // Report-aware issuance and consumption coexist with pre-existing five-meter
+  // lots. Legacy balances must not mint a report entitlement implicitly.
+  const reportApproval={...approval,sourceRef:'synthetic-report-order',grants:{...amount(20),reports:3}};
+  const reportKey=connectIssuanceKey(reportApproval.sourceKind,reportApproval.sourceRef);
+  await db.collection(CONNECT_ISSUANCE_ROOT).doc(reportKey).set(reportApproval);
+  const reportIssuance=createConnectWalletIssuance(db,{enabled:true,now:()=>300,maxLots:10});
+  assert.equal((await reportIssuance(reportKey)).created,true);
+  assert.equal((await reportIssuance(reportKey)).created,false);
+  const reportLotRef=issueWallet.collection('lots').doc(reportKey);
+  assert.equal((await reportLotRef.get()).data()?.available.reports,3);
+  assert.deepEqual((await balance()).reportUsage,{granted:3,available:3,reserved:0,consumed:0,retired:0});
+  await issuedGrant.update({spendUsage:true});
+  const reportRequest={...preparedRequest,idempotencyKey:'report-op',correlationId:'report-corr',demand:{...amount(1),reports:2}};
+  const reportOp=preparedOperationId(reportRequest);
+  const reportFp=createHash('sha256').update(JSON.stringify([reportRequest.requestFingerprint,reportRequest.correlationId,reportRequest.channel,...Object.values(reportRequest.demand)])).digest('hex');
+  await db.collection(CONNECT_PREPARED_TASK_ROOT).doc(reportOp).set({...preparedDoc,operationId:reportOp,correlationId:reportRequest.correlationId,fingerprint:reportFp});
+  const reportHold=await Promise.all([preparedStore.reserve(reportRequest),preparedStore.reserve(reportRequest)]);
+  assert.equal(reportHold.filter(x=>x.created).length,1);
+  assert.deepEqual((await balance()).reportUsage,{granted:3,available:1,reserved:2,consumed:0,retired:0});
+  const reportEvidence=async(event:Parameters<typeof connectOperationEvidenceFingerprint>[0])=>{
+    await db.collection(CONNECT_EVIDENCE_ROOT).doc(connectOperationEvidenceKey(reportOp,event.eventId)).set({
+      schemaVersion:1,status:'verified',operationId:reportOp,eventId:event.eventId,correlationId:reportRequest.correlationId,scope:issuedScope,fingerprint:connectOperationEvidenceFingerprint(event)});
+  };
+  const reportDispatch={kind:'dispatch' as const,eventId:'report-dispatch',expectedRevision:0,dispatchRef:'report-outbox'};
+  await reportEvidence(reportDispatch);await preparedStore.apply(issuedScope,reportOp,reportDispatch);
+  const reportSettle={kind:'settle' as const,eventId:'report-settle',expectedRevision:1,dispatchRef:'report-outbox',consumed:{...amount(1),reports:1}};
+  await reportEvidence(reportSettle);
+  await assert.rejects(preparedStore.apply(issuedScope,reportOp,{...reportSettle,consumed:amount(1)}),/WALLET_EVENT_DENIED/);
+  const reportFinal=await Promise.all([preparedStore.apply(issuedScope,reportOp,reportSettle),preparedStore.apply(issuedScope,reportOp,reportSettle)]);
+  assert.equal(reportFinal.filter(x=>!x.replay).length,1);
+  assert.deepEqual((await balance()).reportUsage,{granted:3,available:2,reserved:0,consumed:1,retired:0});
+  assert.equal(Object.hasOwn((await issuedLotRef.get()).data()!.granted,'reports'),false);
+  assertLotConservation((await reportLotRef.get()).data() as AccountedLot);
+  await assertFails(setDoc(doc(issuanceClient,reportLotRef.path),{available:{reports:100}}));
+  console.log('PASS report quota issuance, reservation, verified settlement, replay and legacy coexistence');
+
+
+  // Hub-owned immutable staging: synthetic prices/rates only; no public root
+  // or activation. A rejected economic review is retained as a draft.
+  const adminUid='catalog-draft-admin', memberUid='catalog-draft-member';
+  await db.collection('users').doc(adminUid).set({systemRole:'super_admin',status:'active'});
+  await db.collection('users').doc(memberUid).set({systemRole:'member',status:'active'});
+  const storeOptions={enabled:true,now:()=>300,canManage:(role:string)=>role==='super_admin'};
+  const stage=createConnectCatalogDraftStore(db,storeOptions);
+  const fee={normal:{paymentBps:469,taxBps:600,lossBps:200,fixedPaymentMicroBrl:0},conservative:{paymentBps:469,taxBps:1550,lossBps:200,fixedPaymentMicroBrl:0}};
+  const candidate=(revision:number,messageCost=45000)=>({
+    catalog:{revision,version:'synthetic-'+revision,status:'draft' as const,currency:'BRL' as const,offers:[
+      {id:'essential',active:true,priceInCents:1000,grants:amount(80,12,900,20,10)},
+    ]},
+    expectedRevision:revision,expectedRateRevision:'synthetic-rates',
+    offers:[{packageId:'essential',reportLimit:8,modes:['consolidated'] as const,
+      rateCard:{revision:'synthetic-rates',validUntilMs:900,unit:'micro-BRL' as const,
+        costs:{message:messageCost,voiceReply:10000,sttSecond:334,image:12000,pdfPage:12000,report:25000,overhead:750000}}}],
+    fees:{consolidated:fee,separate:{normal:{...fee.normal,fixedPaymentMicroBrl:390000},conservative:{...fee.conservative,fixedPaymentMicroBrl:390000}}},
+  });
+  const stageInput={actorUid:adminUid,expectedPreviousRevision:0,candidate:candidate(1)};
+  const catalogRoot=db.collection('commercialCatalogs').doc('connect');
+  const draftHead=catalogRoot.collection('draftState').doc('current');
+  const firstRevision=catalogRoot.collection('draftRevisions').doc('1');
+  await assert.rejects(createConnectCatalogDraftStore(db,{...storeOptions,enabled:false})(stageInput),/DRAFT_DISABLED/);
+  await assert.rejects(stage({...stageInput,actorUid:memberUid}),/DRAFT_DENIED/);
+  await assert.rejects(stage({...stageInput,candidate:{...candidate(1),catalog:{...candidate(1).catalog,status:'published'}}}),/REVIEW_INVALID/);
+  assert.equal((await draftHead.get()).exists,false);
+  const writes=await Promise.allSettled([stage(stageInput),stage(stageInput)]);
+  assert.equal(writes.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(writes.filter(r=>r.status==='rejected').length,1);
+  const first=(await firstRevision.get()).data()!;
+  assert.equal(first.status,'draft');
+  assert.equal(first.review.passesEconomicReview,true);
+  assert.equal(first.rateEvidenceVerified,false);
+  assert.equal(first.commercialActivationAllowed,false);
+  assert.equal((await catalogRoot.get()).exists,false);
+  const badDraft=await stage({actorUid:adminUid,expectedPreviousRevision:1,candidate:candidate(2,200000)});
+  assert.equal(badDraft.review.passesEconomicReview,false);
+  assert.equal((await draftHead.get()).data()?.revision,2);
+  assert.deepEqual((await firstRevision.get()).data(),first);
+  await assert.rejects(stage(stageInput),/DRAFT_REVISION_CONFLICT/);
+  await db.collection('users').doc(adminUid).update({status:'suspended'});
+  await assert.rejects(stage({actorUid:adminUid,expectedPreviousRevision:2,candidate:candidate(3)}),/DRAFT_DENIED/);
+  assert.equal((await draftHead.get()).data()?.revision,2);
+  const draftClient=env!.authenticatedContext(adminUid).firestore();
+  for(const ref of [draftHead,firstRevision]){
+    await assertFails(getDoc(doc(draftClient,ref.path)));
+    await assertFails(setDoc(doc(draftClient,ref.path),{status:'published'}));
+  }
+  console.log('PASS immutable Connect draft revisions, concurrent staging, economics review and client isolation');
+
+  // Real Firestore emulator transactions, fake Stripe only. Competing paid
+  // fulfillment requests must create exactly one isolated lot and receipt.
+  await db.collection('users').doc(adminUid).update({status:'active'});
+  const approvedDraft=buildApprovedConnectPlanningDraft(300);
+  await stage({actorUid:adminUid,expectedPreviousRevision:2,candidate:{...approvedDraft,expectedRevision:3,catalog:{...approvedDraft.catalog,revision:3}}});
+  let paid=false;
+  const sessions=new Map<string,Awaited<ReturnType<SandboxCheckoutPort['create']>>>();
+  const port:SandboxCheckoutPort={
+    async create(order){
+      const id='cs_test_'+order.orderId;
+      const value={id,livemode:false,mode:'payment',currency:'brl',amount_total:order.quote.totalInCents,payment_status:'unpaid',status:'open',
+        url:'https://checkout.stripe.com/c/pay/'+id,client_reference_id:order.orderId,metadata:{connect_sandbox:'1',order_id:order.orderId,fingerprint:order.fingerprint}};
+      sessions.set(id,value);return value;
+    },
+    async retrieve(id){const value=sessions.get(id);if(!value)throw Error('missing test session');return {...value,status:paid?'complete':'open',payment_status:paid?'paid':'unpaid'};}
+  };
+  const sandbox=createConnectSandboxCheckout(db,{...storeOptions,port});
+  const testOrder=await sandbox.create(adminUid,{requestId:'concurrent-fulfillment',expectedRevision:3,items:[{packageId:'essential',quantity:1}]});
+  await assert.rejects(sandbox.fulfill(adminUid,testOrder.orderId),/SANDBOX_UNPAID/);
+  paid=true;
+  const fulfillment=await Promise.all([sandbox.fulfill(adminUid,testOrder.orderId),sandbox.fulfill(adminUid,testOrder.orderId)]);
+  assert.equal(fulfillment.filter(x=>x.fulfillment.created).length,1);
+  assert.deepEqual(fulfillment[0].fulfillment.grants,{...amount(80,12,900,20,10),reports:8});
+  const syntheticLot=catalogRoot.collection('sandboxOrders').doc(testOrder.orderId).collection('sandboxFulfillment').doc('lot');
+  assertLotConservation((await syntheticLot.get()).data() as AccountedLot);
+  assert.equal((await db.collection(CONNECT_WALLET_ROOT).doc(testOrder.orderId).get()).exists,false);
+  await assertFails(getDoc(doc(draftClient,syntheticLot.path)));
+  await assertFails(setDoc(doc(draftClient,syntheticLot.path),{forged:true}));
+  console.log('PASS Stripe test fulfillment with concurrent requests, six meters and isolated Firestore lot');
+
+
+
 
 
 
