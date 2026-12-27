@@ -270,6 +270,7 @@ export function Navbar() {
           {!user && (
             <>
               <Link to="/musicscale" onClick={() => trackHomeMusicScaleInterest('nav_product')} className="text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('common:nav_musicscale', 'MusicScale')}</Link>
+              <Link to="/musicscale/domingo-pronto" className="whitespace-nowrap text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('common:nav_free_tools', 'Ferramentas gratuitas')}</Link>
               <a href="https://lumevia.millionsnest.com/?utm_source=millionsnest&amp;utm_medium=referral&amp;utm_content=nav" className="whitespace-nowrap text-sm font-medium text-[#E4CA9E] hover:text-white transition-colors">Lumévia Studio</a>
               <a href="/#principios" className="hidden xl:inline text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('common:nav_features', 'Por que MillionsNest')}</a>
               <a href="/#ecossistema" className="text-sm font-medium text-[#A0A7B5] hover:text-white transition-colors">{t('common:nav_ecosystem', 'Ecossistema')}</a>
@@ -394,6 +395,7 @@ export function Navbar() {
             {!user && (
               <>
                 <Link to="/musicscale" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_musicscale', 'MusicScale')}</Link>
+                <Link to="/musicscale/domingo-pronto" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_free_tools', 'Ferramentas gratuitas')}</Link>
                 <a href="https://lumevia.millionsnest.com/?utm_source=millionsnest&amp;utm_medium=referral&amp;utm_content=nav" className="text-lg font-medium text-[#E4CA9E]" onClick={() => setMobileMenuOpen(false)}>Lumévia Studio</a>
                 <a href="/#principios" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_features', 'Por que MillionsNest')}</a>
                 <a href="/#ecossistema" className="text-lg font-medium text-[#F5F7FA]" onClick={() => setMobileMenuOpen(false)}>{t('common:nav_ecosystem', 'Ecossistema')}</a>

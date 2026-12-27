@@ -149,7 +149,19 @@ class AnalyticsManager {
         metadata.step >= 1 &&
         metadata.step <= 5;
 
-      return openedDemo || selectedStep;
+      const domingoPronto =
+        hasExactKeys(['action', 'source', 'culto', 'faixa']) &&
+        [
+          'domingo_pronto_view',
+          'domingo_pronto_generated',
+          'domingo_pronto_shared',
+          'domingo_pronto_save_clicked',
+        ].includes(metadata.action) &&
+        metadata.source === 'domingo_pronto' &&
+        ['domingo', 'santa-ceia', 'jovens', 'familia', 'missoes'].includes(metadata.culto) &&
+        ['0', '1-3', '4-6', '7-9', '10-12'].includes(metadata.faixa);
+
+      return openedDemo || selectedStep || domingoPronto;
     }
 
     return false;
