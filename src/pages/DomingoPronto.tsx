@@ -18,6 +18,10 @@ import {
   Lock,
   ShieldCheck,
   Trash2,
+  Users,
+  CalendarCheck,
+  Library,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { analytics } from '../lib/analytics.js';
@@ -91,25 +95,286 @@ function registrar(action: string, culto: Culto, quantidade: number, recurso?: s
   });
 }
 
-type RecursoTravado = 'clonar' | 'cifra_tom' | 'escala_confirmacoes' | 'limite_semanal';
+type RecursoTravado =
+  | 'clonar'
+  | 'cifra_tom'
+  | 'escala_confirmacoes'
+  | 'limite_semanal'
+  | 'acervo'
+  | 'performance'
+  | 'ensaio'
+  | 'biblioteca'
+  | 'kit_pastor';
 const CONVITE_TRAVADO: Record<RecursoTravado, { titulo: string; texto: string }> = {
   clonar: {
-    titulo: 'Clonar o culto da semana passada',
-    texto: 'Na demonstração gratuita você monta cada culto do zero. No aplicativo MusicScale, clona o culto anterior em um toque e só ajusta o que mudou.',
+    titulo: 'Sábado à noite, sem começar do zero',
+    texto: 'Aqui cada semana pede uma lista nova. No MusicScale, o culto anterior vira ponto de partida: você clona, ajusta o que mudou e recupera a noite para descansar e se preparar.',
   },
   cifra_tom: {
-    titulo: 'Cifra, letra e tom de cada vocal',
-    texto: 'Aqui você conclui o culto sem cifra, manualmente, e compartilha a ordem. No MusicScale cada música guarda cifra e letra, com o tom de cada vocal e transposição em um toque.',
+    titulo: 'Cada voz no tom em que ela floresce',
+    texto: 'Aqui a ordem fica pronta, mas o tom continua sendo descoberto no ensaio. No MusicScale, cifra, letra e tom de cada vocal ficam guardados, com transposição em um toque para ninguém cantar forçando a voz.',
   },
   escala_confirmacoes: {
-    titulo: 'Escala da equipe e confirmações',
-    texto: 'Aqui a equipe recebe a ordem das músicas pelo link. No MusicScale você escala vocal e banda, cada pessoa confirma presença e você vê quem falta antes do ensaio.',
+    titulo: 'Uma equipe cuidada, não cobrada',
+    texto: 'Aqui a equipe recebe a lista, mas você continua perguntando quem vem. No MusicScale, cada pessoa confirma presença e você enxerga quem falta antes do ensaio — sem correria, sem cobrança no grupo.',
+  },
+  acervo: {
+    titulo: 'A memória da sua igreja, guardada',
+    texto: 'Aqui as músicas vivem só nesta semana. No MusicScale, elas formam o acervo da igreja, com cifra, tom e histórico de quando cada uma foi cantada — a história do ministério não se perde no grupo.',
+  },
+  performance: {
+    titulo: 'Presença inteira no culto, sem procurar papel',
+    texto: 'Aqui a equipe vê a ordem pelo link. No MusicScale, durante o culto, cada músico acompanha o Modo Performance com a música e o tom certos na tela, livre para ministrar.',
+  },
+  ensaio: {
+    titulo: 'Ensaio que começa na hora',
+    texto: 'Aqui o culto fica organizado, mas o ensaio ainda depende de combinar no grupo. No MusicScale, ele entra na escala e a equipe confirma antes — respeito pelo tempo de quem serve.',
+  },
+  biblioteca: {
+    titulo: 'Sua biblioteca vira memória da igreja',
+    texto: 'Cada culto salvo aqui conta um pedaço da história do seu ministério. No MusicScale, essas músicas ganham cifra, tom de cada vocal e histórico, para a memória da igreja continuar crescendo.',
+  },
+  kit_pastor: {
+    titulo: 'Mostre ao pastor o que a equipe ganha',
+    texto: 'Um texto pronto e respeitoso para encaminhar no WhatsApp, com o teste de 7 dias sem cartão.',
   },
   limite_semanal: {
     titulo: 'Você já montou o culto gratuito desta semana',
     texto: 'Nada foi apagado: seus cultos continuam aqui para ver, editar e compartilhar. O próximo culto gratuito libera na segunda-feira. No MusicScale você monta quantos cultos quiser.',
   },
 };
+
+type CardVitrine = {
+  recurso: RecursoTravado;
+  imagem: string;
+  alt: string;
+  dor: string;
+  titulo: string;
+  texto: string;
+};
+
+const VITRINE: CardVitrine[] = [
+  {
+    recurso: 'acervo',
+    imagem: '/brand/musicscale/v1/telas/acervo.svg',
+    alt: 'Tela real do MusicScale com Nova Música e Ver Músicas, o repertório da igreja',
+    dor: 'A história do ministério se perde no grupo',
+    titulo: 'A memória da sua igreja',
+    texto: 'Cada música guardada com cifra, tom e histórico — pronta para voltar na hora certa.',
+  },
+  {
+    recurso: 'escala_confirmacoes',
+    imagem: '/brand/musicscale/v1/telas/presenca.svg',
+    alt: 'Tela real do MusicScale mostrando presença da próxima escala: confirmados e aguardando',
+    dor: 'Sábado à noite e ninguém sabe quem vem',
+    titulo: 'Equipe cuidada, domingo sem sobressalto',
+    texto: 'Cada pessoa confirma presença e você vê quem falta antes do ensaio, sem cobrar no grupo.',
+  },
+  {
+    recurso: 'clonar',
+    imagem: '/brand/musicscale/v1/telas/clonar.svg',
+    alt: 'Tela real do MusicScale com Nova Escala e Ver Escalas',
+    dor: 'Toda semana a mesma correria',
+    titulo: 'Comece de onde parou',
+    texto: 'Clone a escala da semana passada, ajuste o que mudou e recupere seu tempo.',
+  },
+  {
+    recurso: 'cifra_tom',
+    imagem: '/brand/musicscale/v1/telas/transposicao.svg',
+    alt: 'Tela real do MusicScale com prévia de cifra transposta para outro tom',
+    dor: 'A voz força porque o tom não é dela',
+    titulo: 'Cada vocal no seu tom',
+    texto: 'Cifra com mudança de tom em um toque, salva para toda a equipe cantar com liberdade.',
+  },
+  {
+    recurso: 'performance',
+    imagem: '/brand/musicscale/v1/telas/performance.svg',
+    alt: 'Tela real do MusicScale no celular com o culto e o botão Entrar no Modo Performance',
+    dor: 'No culto, cada um procura a música',
+    titulo: 'Olhos livres para ministrar',
+    texto: 'Modo Performance com a escala inteira na tela, na ordem, durante o culto.',
+  },
+];
+
+function VitrineMusicScale({
+  compartilhado,
+  onAbrir,
+}: {
+  compartilhado?: boolean;
+  onAbrir: (recurso: RecursoTravado) => void;
+}) {
+  return (
+    <section aria-label="Veja o MusicScale completo" className="mt-5">
+      <div className="flex items-center gap-2.5">
+        <img src="/brand/musicscale/v1/mark-192.png" alt="" className="h-7 w-7 shrink-0 object-contain" />
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold tracking-[-.01em]">
+            {compartilhado ? 'Mensagem enviada. Imagine o domingo sem sobressalto' : 'Seu ministério, visto como ele merece'}
+          </h3>
+          <p className="text-xs leading-relaxed text-[#8FA1BD]">
+            Telas reais do MusicScale. Arraste e imagine sua equipe assim: cuidada, confirmada e preparada.
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {VITRINE.map((card) => (
+          <article
+            key={card.recurso}
+            className="w-[84%] shrink-0 snap-start overflow-hidden rounded-[20px] border border-violet-300/[.18] bg-white/[.035] sm:w-[62%]"
+          >
+            <div className="overflow-hidden">
+              <img
+                src={card.imagem}
+                alt={card.alt}
+                loading="lazy"
+                className="h-36 w-full object-cover object-top transition duration-500 motion-safe:hover:scale-[1.03]"
+              />
+            </div>
+            <div className="p-4">
+              <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-fuchsia-300">
+                {card.dor}
+              </p>
+              <h4 className="mt-1.5 text-[15px] font-bold tracking-[-.01em]">{card.titulo}</h4>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#A7B4CC]">{card.texto}</p>
+              <button
+                type="button"
+                onClick={() => onAbrir(card.recurso)}
+                className={`mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-cyan-300/[.3] bg-cyan-400/[.07] px-3.5 text-[13px] font-extrabold text-cyan-50 transition hover:bg-cyan-400/[.13] ${FOCO}`}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Ver no teste grátis
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+
+function KitPastor({ onUsar }: { onUsar: () => void }) {
+  const texto = [
+    'Pastor, queria mostrar uma ferramenta que pode cuidar melhor da nossa equipe de louvor: o MusicScale.',
+    '',
+    'Com ele, a escala fica organizada, cada pessoa confirma presença antes do ensaio, as músicas ficam guardadas com cifra e tom de cada vocal, e ninguém precisa descobrir no culto que faltou alguém.',
+    '',
+    'Dá para testar por 7 dias grátis, sem cartão e sem cobrança automática. Se a igreja quiser continuar, os planos começam em R$ 19,90/mês para a organização toda, não por pessoa.',
+    '',
+    'Posso testar com a equipe neste domingo? https://www.millionsnest.com/musicscale',
+  ].join('\n');
+  return (
+    <div className="mt-4 rounded-2xl border border-sky-200/[.12] bg-white/[.025] p-4">
+      <h3 className="text-sm font-bold tracking-[-.01em]">Quem decide é o pastor?</h3>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-[#A7B4CC]">
+        Encaminhe um texto pronto e respeitoso mostrando o que a equipe ganha, o teste de
+        7 dias sem cartão e o plano a partir de R$ 19,90/mês para a igreja toda.
+      </p>
+      <a
+        href={`https://wa.me/?text=${encodeURIComponent(texto)}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={onUsar}
+        className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-300/[.3] bg-cyan-400/[.07] px-3.5 text-[13px] font-extrabold text-cyan-50 transition hover:bg-cyan-400/[.13] ${FOCO}`}
+      >
+        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+        Enviar kit para o pastor no WhatsApp
+      </a>
+    </div>
+  );
+}
+
+function ProntidaoDomingo({
+  quantidadeMusicas,
+  onAbrir,
+}: {
+  quantidadeMusicas: number;
+  onAbrir: (recurso: RecursoTravado) => void;
+}) {
+  // Pesos transparentes: músicas 40, equipe 25, tons 20, ensaio 15.
+  const pontosMusicas = quantidadeMusicas >= 3 ? 40 : quantidadeMusicas > 0 ? 20 : 0;
+  const prontidao = pontosMusicas;
+  const lacunas: Array<{
+    recurso: RecursoTravado;
+    rotulo: string;
+    detalhe: string;
+    icone: typeof Users;
+  }> = [
+    {
+      recurso: 'escala_confirmacoes',
+      rotulo: 'Equipe sem confirmação',
+      detalhe: 'a paz de saber quem vem, antes do ensaio',
+      icone: Users,
+    },
+    {
+      recurso: 'cifra_tom',
+      rotulo: 'Tons não definidos',
+      detalhe: 'cada voz merece cantar sem forçar',
+      icone: Music2,
+    },
+    {
+      recurso: 'ensaio',
+      rotulo: 'Ensaio não marcado',
+      detalhe: 'respeito pelo tempo de quem serve',
+      icone: CalendarCheck,
+    },
+  ];
+  return (
+    <div className="mt-5 rounded-2xl border border-sky-200/[.12] bg-white/[.025] p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-sm font-bold tracking-[-.01em]">Seu domingo está {prontidao}% pronto</h3>
+        <span className="shrink-0 text-xs font-semibold text-cyan-200">músicas e ordem ✓</span>
+      </div>
+      <div
+        className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/[.07]"
+        role="progressbar"
+        aria-valuenow={prontidao}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`Prontidão do domingo: ${prontidao} por cento`}
+      >
+        <div
+          className="h-full rounded-full transition-all duration-700"
+          style={{ width: `${prontidao}%`, background: GRADIENTE }}
+        />
+      </div>
+      <p className="mt-2.5 text-[13px] leading-relaxed text-[#A7B4CC]">
+        A lista está pronta e você já pode compartilhar. Para o domingo ser sem sobressalto, ainda falta cuidar disto:
+      </p>
+      <ul className="mt-3 space-y-1.5">
+        {lacunas.map(({ recurso, rotulo, detalhe, icone: Icone }) => (
+          <li key={recurso}>
+            <button
+              type="button"
+              onClick={() => onAbrir(recurso)}
+              className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left transition hover:bg-white/[.05] ${FOCO}`}
+            >
+              <Icone className="h-4 w-4 shrink-0 text-fuchsia-300" aria-hidden="true" />
+              <span className="min-w-0 text-[13px] leading-snug">
+                <span className="font-semibold text-blue-50">{rotulo}</span>
+                <span className="text-[#8FA1BD]"> · {detalhe}</span>
+              </span>
+              <Lock className="ml-auto h-3.5 w-3.5 shrink-0 text-[#8FA1BD]" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 grid grid-cols-2 gap-2" aria-label="Vagas da equipe ainda vazias">
+        {['Vocal', 'Guitarra', 'Teclado', 'Bateria'].map((vaga) => (
+          <button
+            key={vaga}
+            type="button"
+            onClick={() => onAbrir('escala_confirmacoes')}
+            className={`min-h-11 rounded-xl border border-dashed border-sky-200/[.22] px-3 text-left transition hover:border-cyan-300/[.45] hover:bg-white/[.04] ${FOCO}`}
+          >
+            <span className="block text-[13px] font-semibold text-blue-50">{vaga}</span>
+            <span className="block text-[11px] text-[#8FA1BD]">quem vai tocar?</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function DomingoPronto() {
   const { search } = useLocation();
@@ -146,6 +411,7 @@ export function DomingoPronto() {
   const [visitanteSalvo, setVisitanteSalvo] = useState(false);
   const [excluirId, setExcluirId] = useState<string | null>(null);
   const [convite, setConvite] = useState<RecursoTravado | null>(null);
+  const [compartilhado, setCompartilhado] = useState(false);
   const pendenteProcessado = useRef(false);
   const resultadoRef = useRef<HTMLDivElement>(null);
   const avisoTimer = useRef<number | undefined>(undefined);
@@ -301,6 +567,7 @@ export function DomingoPronto() {
     }
     setGerado(true);
     registrar('domingo_pronto_generated', culto, musicas.length);
+    setCompartilhado(false);
     window.setTimeout(() => {
       resultadoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
@@ -338,6 +605,7 @@ export function DomingoPronto() {
     const copiou = await copiarTexto(linkCompartilhavel);
     if (copiou) {
       registrar('domingo_pronto_shared', culto, musicas.length);
+      setCompartilhado(true);
       mostrarAviso('Link copiado. É só colar no grupo da equipe.', 'resultado');
     } else {
       mostrarAviso('Não consegui copiar automaticamente. Use o botão Compartilhar ou tente de novo.', 'resultado');
@@ -370,6 +638,7 @@ export function DomingoPronto() {
       const arquivo = new File([blob], 'domingo-pronto-culto.png', { type: 'image/png' });
       const texto = mensagemEquipe(alvo.culto, alvo.link, alvo.dataCulto);
       registrar('domingo_pronto_image_shared', alvo.culto, alvo.musicas.length, 'imagem');
+      setCompartilhado(true);
       if (user) registrarCompartilhamento(user.uid);
       if (navigator.canShare?.({ files: [arquivo] })) {
         await navigator.share({ files: [arquivo], title: fraseDataCulto(alvo.culto, alvo.dataCulto), text: texto });
@@ -439,6 +708,10 @@ export function DomingoPronto() {
   const abrirConvite = (recurso: RecursoTravado) => {
     registrar('domingo_pronto_locked_feature', culto, musicas.length, recurso);
     setConvite(recurso);
+  };
+
+  const usarKitPastor = () => {
+    registrar('domingo_pronto_locked_feature', culto, musicas.length, 'kit_pastor');
   };
 
   const salvarCultoAtual = async (usuario = user) => {
@@ -1053,7 +1326,17 @@ export function DomingoPronto() {
                           aria-hidden="true"
                           className="absolute -left-[25px] top-[15px] h-[9px] w-[9px] rounded-full bg-sky-400 shadow-[0_0_0_4px_rgba(14,165,233,.14)]"
                         />
-                        <span className="block text-sm font-semibold leading-snug">{musica.nome}</span>
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="min-w-0 text-sm font-semibold leading-snug">{musica.nome}</span>
+                          <button
+                            type="button"
+                            onClick={() => abrirConvite('cifra_tom')}
+                            aria-label={`Definir tom de ${musica.nome} no MusicScale`}
+                            className={`shrink-0 rounded-full border border-dashed border-sky-200/[.25] px-2 py-0.5 text-[10px] font-semibold text-[#8FA1BD] transition hover:border-cyan-300/[.5] hover:text-cyan-100 ${FOCO}`}
+                          >
+                            tom não definido
+                          </button>
+                        </span>
                         <span className="mt-0.5 block text-xs leading-relaxed text-[#93A5BE]">
                           {musica.momento} · {DICA_TRANSICAO[musica.momento]}
                         </span>
@@ -1119,6 +1402,7 @@ export function DomingoPronto() {
                   </div>
 
                   {avisoInline('resultado')}
+                  <ProntidaoDomingo quantidadeMusicas={musicas.length} onAbrir={abrirConvite} />
                   <div className="mt-5 rounded-2xl border border-violet-300/[.2] bg-violet-500/[.07] p-4">
                     <h3 className="flex items-center gap-2 text-[15px] font-bold">
                       <Music2 className="h-4 w-4 text-fuchsia-300" aria-hidden="true" />
@@ -1139,34 +1423,16 @@ export function DomingoPronto() {
                       {entrando ? 'Salvando…' : editandoId ? 'Salvar alterações grátis' : 'Salvar meus cultos grátis'}
                     </button>
                   </div>
-                  <div className="mt-4 border-t border-sky-200/[.09] pt-3">
-                    <p className="text-xs font-medium text-[#8FA1BD]">Quando quiser ir além</p>
-                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-                      {([
-                        ['clonar', 'Clonar semana passada'],
-                        ['cifra_tom', 'Cifra e tons'],
-                        ['escala_confirmacoes', 'Escala e confirmações'],
-                      ] as Array<[RecursoTravado, string]>).map(([recurso, rotulo]) => (
-                        <button
-                          key={recurso}
-                          type="button"
-                          onClick={() => abrirConvite(recurso)}
-                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-[13px] font-medium text-[#A7B4CC] transition hover:text-white ${FOCO}`}
-                        >
-                          <Lock className="h-3.5 w-3.5 text-[#8FA1BD]" aria-hidden="true" />
-                          {rotulo}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <VitrineMusicScale compartilhado={compartilhado} onAbrir={abrirConvite} />
+                  <KitPastor onUsar={usarKitPastor} />
                   <button
                     type="button"
                     onClick={salvarNoMusicScale}
                     className={`mt-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-sky-200/[.1] bg-white/[.025] px-4 text-left transition hover:bg-white/[.05] ${FOCO}`}
                   >
                     <span className="text-[13px] leading-snug text-[#A7B4CC]">
-                      <span className="font-semibold text-blue-50">Conheça o MusicScale</span>
-                      {' '}· escala, cifra e confirmações da equipe
+                      <span className="font-semibold text-blue-50">O domingo sem sobressalto</span>
+                      {' '}· equipe cuidada e confirmada, cada voz no seu tom, ensaio na hora
                     </span>
                     <span className="shrink-0 text-[13px] font-semibold text-cyan-200">Teste grátis por 7 dias</span>
                   </button>
@@ -1531,6 +1797,33 @@ export function DomingoPronto() {
                   ))}
                 </ul>
               )}
+
+              {meusCultos.length > 0 && (
+                <div className="mt-8 rounded-[22px] border border-violet-300/[.2] bg-violet-500/[.06] p-5">
+                  <h3 className="flex items-center gap-2 text-[15px] font-bold">
+                    <Library className="h-4 w-4 text-fuchsia-300" aria-hidden="true" />
+                    Sua biblioteca já tem{' '}
+                    {new Set(meusCultos.flatMap((salvo) => salvo.musicas.map((m) => m.nome.trim().toLowerCase()))).size}{' '}
+                    {new Set(meusCultos.flatMap((salvo) => salvo.musicas.map((m) => m.nome.trim().toLowerCase()))).size === 1 ? 'música' : 'músicas'}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#B9C4D3]">
+                    Cada culto salvo guarda um pedaço da história do seu ministério. No MusicScale, sua biblioteca vira a memória da igreja, com cifra, tom de cada vocal e histórico.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => abrirConvite('biblioteca')}
+                    className={`mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-cyan-300/[.3] bg-cyan-400/[.07] px-3.5 text-[13px] font-extrabold text-cyan-50 transition hover:bg-cyan-400/[.13] ${FOCO}`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ver minha biblioteca virar memória da igreja
+                  </button>
+                  <VitrineMusicScale onAbrir={abrirConvite} />
+                </div>
+              )}
+
+              <div className="mt-8">
+                <KitPastor onUsar={usarKitPastor} />
+              </div>
 
               <p className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#8FA1BD]">
                 <span className="font-semibold text-[#B9C4D3]">Sua conta MillionsNest</span>

@@ -126,7 +126,7 @@ for (const trecho of [
   'Mensagem pronta para a equipe',
   'Quem tiver o link vê esta lista',
   'Salvar meus cultos grátis',
-  'Quando quiser ir além',
+  'Seu ministério, visto como ele merece',
   'Meus cultos',
   'Receber link e salvar grátis',
   'Continuar com o Google',
@@ -230,9 +230,9 @@ assert.deepEqual(
 assert.equal(inicioDaSemana(new Date(2026, 11, 27)).getDay(), 1, 'semana começa na segunda');
 assert.equal(proximaLiberacao(new Date(2026, 11, 27)).getDate(), 28, 'libera na segunda seguinte');
 for (const trecho of [
-  'Clonar o culto da semana passada',
-  'Cifra, letra e tom de cada vocal',
-  'Escala da equipe e confirmações',
+  'Sábado à noite, sem começar do zero',
+  'Cada voz no tom em que ela floresce',
+  'Uma equipe cuidada, não cobrada',
   'Testar o MusicScale grátis',
   'Continuar no gratuito',
   'Cadastre-se aqui mesmo, sem sair desta página',
@@ -242,14 +242,78 @@ for (const trecho of [
 }
 assert.ok(analytics.includes('domingo_pronto_locked_feature'), 'analytics mede função travada');
 assert.ok(rules.includes('domingo_pronto_locked_feature'), 'rules permitem medir função travada');
-assert.ok(rules.includes("'clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal'"), 'recurso travado em whitelist');
+assert.ok(rules.includes("'clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal', 'imagem', 'acervo', 'performance', 'ensaio', 'biblioteca', 'kit_pastor'"), 'recurso travado em whitelist');
 
 const imagem = ler('src/lib/domingoProntoImagem.ts');
 assert.ok(imagem.includes("'/brand/musicscale/v1/mark-192.png'"), 'imagem usa logo oficial exata');
+for (const trecho of [
+  '@musicscaleapp',
+  'Quem confirmou? E o tom da cifra?',
+  'Escalas, transposição e criação com IA',
+  'QR_MUSICSCALE',
+  'desenharQr',
+  'https://www.millionsnest.com/musicscale',
+  "'millionsnest.com/musicscale'",
+]) {
+  assert.ok(imagem.includes(trecho), `anúncio da imagem contém: ${trecho}`);
+}
+assert.ok(!imagem.includes('musicscale/domingo-pronto'), 'QR e endereço da imagem anunciam o app, não a ferramenta');
 assert.ok(pagina.includes('Compartilhar imagem no WhatsApp'), 'botão de imagem no WhatsApp');
 assert.ok(pagina.includes('Data do culto'), 'campo de data do culto');
-assert.ok(!pagina.includes('object-cover'), 'logo sem caixa/fundo, object-contain');
+assert.ok(pagina.includes('object-contain'), 'logo oficial sem caixa/fundo, object-contain');
+assert.ok(!/mark-192\.png"[^>]*object-cover/.test(pagina), 'logo nunca com object-cover');
 assert.ok(analytics.includes('domingo_pronto_image_shared'), 'analytics mede imagem compartilhada');
 assert.ok(rules.includes('domingo_pronto_image_shared'), 'rules permitem medir imagem');
 
 console.log('PASS domingo-pronto: lógica, link, rota, entradas, i18n, analytics, SEO e conta gratuita separada');
+
+// --- Pacote de conversão: lacunas, vitrine de telas reais, biblioteca ---
+for (const trecho of [
+  'Seu domingo está',
+  '% pronto',
+  'Equipe sem confirmação',
+  'Tons não definidos',
+  'Ensaio não marcado',
+  'quem vai tocar?',
+  'tom não definido',
+  'Telas reais do MusicScale',
+  'A memória da sua igreja',
+  'Equipe cuidada, domingo sem sobressalto',
+  'Comece de onde parou',
+  'Cada vocal no seu tom',
+  'Olhos livres para ministrar',
+  '/brand/musicscale/v1/telas/acervo.svg',
+  '/brand/musicscale/v1/telas/presenca.svg',
+  '/brand/musicscale/v1/telas/clonar.svg',
+  '/brand/musicscale/v1/telas/transposicao.svg',
+  '/brand/musicscale/v1/telas/performance.svg',
+  'Sua biblioteca já tem',
+  'Ver minha biblioteca virar memória da igreja',
+  'Mensagem enviada. Imagine o domingo sem sobressalto',
+]) {
+  assert.ok(pagina.includes(trecho), `conversão contém: ${trecho}`);
+}
+assert.ok(!/14 dias/.test(pagina), 'sem teste de 14 dias: continua 7 dias');
+assert.ok(
+  pagina.indexOf('<ProntidaoDomingo') > pagina.indexOf('Compartilhar imagem no WhatsApp'),
+  'lacunas só depois das ações de compartilhar, sem bloquear o envio',
+);
+assert.ok(
+  pagina.indexOf('<VitrineMusicScale compartilhado') > pagina.indexOf('Salvar meus cultos grátis'),
+  'vitrine de telas reais depois de compartilhar/salvar',
+);
+for (const trecho of [
+  'Seu ministério, visto como ele merece',
+  'domingo sem sobressalto',
+  'equipe cuidada',
+  'memória da igreja',
+  'Quem decide é o pastor?',
+  'Enviar kit para o pastor no WhatsApp',
+  'R$ 19,90/mês para a organização toda',
+  'testar por 7 dias grátis, sem cartão',
+  'kit_pastor',
+]) {
+  assert.ok(pagina.includes(trecho), `desejo/kit pastor contém: ${trecho}`);
+}
+assert.equal(pagina.split('<KitPastor').length - 1, 2, 'kit do pastor no resultado e em Meus cultos');
+console.log('PASS domingo-pronto conversão: desejo, lacunas, vitrine real, biblioteca e kit do pastor');

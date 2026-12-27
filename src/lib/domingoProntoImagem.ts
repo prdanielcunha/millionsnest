@@ -13,6 +13,68 @@ import {
 const LARGURA = 1080;
 const ALTURA = 1350;
 
+// QR fixo da página do MusicScale (anúncio do app), matriz gerada uma
+// única vez e embutida: zero biblioteca e zero custo em execução.
+// Aponta para https://www.millionsnest.com/musicscale
+const QR_MUSICSCALE = [
+  '111111101011111101110011001111111',
+  '100000100011010010100111101000001',
+  '101110101110011100111001001011101',
+  '101110101000101111101010001011101',
+  '101110100111101000111101001011101',
+  '100000101101110010110100101000001',
+  '111111101010101010101010101111111',
+  '000000001110100011100100000000000',
+  '010101111000111100000101111101101',
+  '010111011000000101101000111100011',
+  '110010100011110000110010101110101',
+  '101001000011011010101101101011010',
+  '011000110111110000101101111101010',
+  '010101001001111011101010111011011',
+  '011110100101001100110001011110010',
+  '001010011110010010001100001010010',
+  '101001100000101111000110101010010',
+  '000010011110011111000101000101010',
+  '101010101100100010001000001000101',
+  '000000001100101000111100111100000',
+  '101000100001011001111011010000010',
+  '001011001100011100010000111000111',
+  '111000111100101110010010001111001',
+  '011010011011001000111101000011000',
+  '100101100010001000001100111110011',
+  '000000001001011110111110100011011',
+  '111111101000101000001010101011110',
+  '100000101111001101001100100010001',
+  '101110100010101100001000111111011',
+  '101110101011001011010001101011110',
+  '101110100101100000111011110011101',
+  '100000101101111110011101101001000',
+  '111111100010001101010100110011010',
+];
+
+function desenharQr(ctx: CanvasRenderingContext2D, x: number, y: number, tamanho: number) {
+  const modulos = QR_MUSICSCALE.length;
+  const quieta = 2;
+  const celula = tamanho / (modulos + quieta * 2);
+  ctx.beginPath();
+  ctx.roundRect(x, y, tamanho, tamanho, 18);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.fillStyle = '#0B1220';
+  QR_MUSICSCALE.forEach((linha, linhaIndice) => {
+    [...linha].forEach((bit, colunaIndice) => {
+      if (bit === '1') {
+        ctx.fillRect(
+          x + (colunaIndice + quieta) * celula,
+          y + (linhaIndice + quieta) * celula,
+          Math.ceil(celula),
+          Math.ceil(celula),
+        );
+      }
+    });
+  });
+}
+
 function quebrarTexto(
   ctx: CanvasRenderingContext2D,
   texto: string,
@@ -65,7 +127,6 @@ export async function gerarImagemCulto(params: {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas-indisponivel');
 
-  // Fundo escuro azul-petróleo com brilhos da identidade.
   const fundo = ctx.createLinearGradient(0, 0, LARGURA, ALTURA);
   fundo.addColorStop(0, '#0A1020');
   fundo.addColorStop(0.55, '#050914');
@@ -83,7 +144,6 @@ export async function gerarImagemCulto(params: {
   brilho(1060, 120, 640, 'rgba(34,211,238,0.24)');
   brilho(540, 1420, 760, 'rgba(37,99,235,0.20)');
 
-  // Cartão de vidro escuro com borda fina.
   const margem = 64;
   ctx.beginPath();
   ctx.roundRect(margem, 56, LARGURA - margem * 2, ALTURA - 112, 44);
@@ -96,7 +156,6 @@ export async function gerarImagemCulto(params: {
   const esquerda = margem + 56;
   const larguraTexto = LARGURA - (margem + 56) * 2;
 
-  // Logo oficial exata, transparente, sem caixa atrás.
   try {
     const logo = await carregarLogo();
     ctx.drawImage(logo, esquerda, 108, 88, 88);
@@ -115,7 +174,6 @@ export async function gerarImagemCulto(params: {
   ctx.font = '800 22px system-ui, -apple-system, "Segoe UI", sans-serif';
   ctx.fillText('DOMINGO PRONTO · ORDEM DO LOUVOR', esquerda, 278);
 
-  // Frase com a data cadastrada, em gradiente da identidade.
   const frase = fraseDataCulto(params.culto, params.dataCulto);
   ctx.font = '800 52px system-ui, -apple-system, "Segoe UI", sans-serif';
   const gradienteTitulo = ctx.createLinearGradient(esquerda, 0, esquerda + larguraTexto, 0);
@@ -131,10 +189,8 @@ export async function gerarImagemCulto(params: {
     y += 62;
   }
 
-  // Músicas com momentos, sem corte nem sobreposição: o tamanho da
-  // fonte se ajusta ao espaço real entre o título e o rodapé.
   const ordenadas = ordenarPorMomento(params.musicas).slice(0, 6);
-  const rodapeTopo = ALTURA - 210;
+  const rodapeTopo = ALTURA - 268;
   const medir = (fonteNome: number) => {
     ctx.font = `700 ${fonteNome}px system-ui, -apple-system, "Segoe UI", sans-serif`;
     return ordenadas.map((musica, indice) =>
@@ -167,26 +223,35 @@ export async function gerarImagemCulto(params: {
     cursor += 50;
   });
 
-  // Rodapé com link curto visível.
-  const rodapeY = ALTURA - 150;
+  // Rodapé-anúncio do app: marca, Instagram, dores como solução e QR
+  // para a página do MusicScale. Só soluções que o app já entrega.
+  // Discreto, sem cobrir músicas: fica na zona segura inferior.
+  const rodapeY = ALTURA - 212;
   ctx.strokeStyle = 'rgba(186,230,253,0.16)';
   ctx.beginPath();
-  ctx.moveTo(esquerda, rodapeY - 44);
-  ctx.lineTo(LARGURA - esquerda, rodapeY - 44);
+  ctx.moveTo(esquerda, rodapeY - 40);
+  ctx.lineTo(LARGURA - esquerda, rodapeY - 40);
   ctx.stroke();
+  try {
+    const logoRodape = await carregarLogo();
+    ctx.drawImage(logoRodape, esquerda, rodapeY - 8, 62, 62);
+  } catch {
+    // Sem logo a assinatura continua legível pelo texto.
+  }
+  const textoX = esquerda + 80;
+  ctx.fillStyle = '#F7F9FF';
+  ctx.font = '800 34px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText('@musicscaleapp', textoX, rodapeY + 24);
   ctx.fillStyle = '#CBD5E1';
-  ctx.font = '600 29px system-ui, -apple-system, "Segoe UI", sans-serif';
-  ctx.fillText('Veja a ordem completa no link · Conheça o MusicScale', esquerda, rodapeY);
+  ctx.font = '600 27px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText('Quem confirmou? E o tom da cifra?', textoX, rodapeY + 66);
+  ctx.fillStyle = '#F0ABFC';
+  ctx.font = '700 27px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText('Escalas, transposição e criação com IA', textoX, rodapeY + 100);
   ctx.fillStyle = '#67E8F9';
-  ctx.font = '700 30px system-ui, -apple-system, "Segoe UI", sans-serif';
-  const linkBruto = params.link.replace(/^https?:\/\//, '');
-  // Link codificado longo não cabe legível: a imagem mostra o endereço
-  // da ferramenta e o link completo vai no texto da mensagem.
-  const linkCurto = linkBruto.includes('?c=')
-    ? 'millionsnest.com/musicscale/domingo-pronto'
-    : linkBruto.replace(/^localhost:\d+/, 'millionsnest.com');
-  const linhasLink = quebrarTexto(ctx, linkCurto, larguraTexto, 1);
-  ctx.fillText(linhasLink[0] ?? linkCurto, esquerda, rodapeY + 46);
+  ctx.font = '700 25px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText('millionsnest.com/musicscale', textoX, rodapeY + 134);
+  desenharQr(ctx, LARGURA - esquerda - 148, rodapeY - 10, 148);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('imagem-falhou'))), 'image/png');
