@@ -311,7 +311,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } else {
             setProfile(null);
             setCanonicalContext(null);
-            
+
+            // Conta gratuita do Domingo Pronto: a pessoa só salvou cultos na
+            // ferramenta pública. Não criar organização nem perfil do hub;
+            // o bootstrap normal acontece se ela um dia entrar no trial
+            // (a página limpa esta marca antes de seguir para o login).
+            const contaGratisDomingoPronto =
+              !parsedRedirect.valid &&
+              (() => { try { return localStorage.getItem('mn_domingo_pronto_conta_gratis') === '1'; } catch { return false; } })();
+            if (contaGratisDomingoPronto) {
+              if (isCurrentAuthEvent()) {
+                setProfile(null);
+                setCanonicalContext(null);
+                setLoading(false);
+                window.clearTimeout(authRestoreWatchdog);
+              }
+              return;
+            }
+
             if (parsedRedirect.valid) {
                 // Let Login/App handle the redirect to /join
                 // Do not bootstrap automatically. Just set loading false and return.
