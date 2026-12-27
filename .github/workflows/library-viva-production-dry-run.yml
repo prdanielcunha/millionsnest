@@ -1,0 +1,116 @@
+name: Biblioteca Viva production dry-run (read only)
+on:
+  push:
+    branches: [production]
+    paths:
+      - '.github/workflows/library-viva-production-dry-run.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: library-viva-production-dry-run
+  cancel-in-progress: false
+jobs:
+  dry-run:
+    if: github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout the exact deployed public MusicScale source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: prdanielcunha/musicscale
+          ref: 84ca2c26290b74b879ea0341bceec1600ef0a88a
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Authenticate with existing MillionsNest production WIF
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/mn-prod-github/providers/github
+          service_account: mn-web-deployer@millionsnest.iam.gserviceaccount.com
+      - name: Compute dry-run plans using deployed migration helpers; no mutation or personal output
+        env:
+          FIREBASE_PROJECT_ID: millionsnest
+          GOOGLE_CLOUD_PROJECT: millionsnest
+          GCLOUD_PROJECT: millionsnest
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 84ca2c26290b74b879ea0341bceec1600ef0a88a
+          cat > .library-ops-dry-run.ts <<'TS'
+          import {admin,adminDb} from './services/firebaseAdmin.js';
+          import {diagnoseIdentity,planIdentityMigration} from './services/server/libraryIdentityMigrationDiagnostic.js';
+          import {prepareScaleReaderRevisionPins} from './services/server/scale/scaleReaderRevision.js';
+          import {isRightsRestricted} from './services/server/libraryRightsGuard.js';
+          import fs from 'node:fs';
+          const MAX=5000, PAGE=50;
+          const inc=(m:Record<string,number>,k:string)=>m[k]=(m[k]||0)+1;
+          const valid=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(v);
+          async function main(){
+            if (!adminDb||admin.app().options.projectId!=='millionsnest'||process.env.FIRESTORE_EMULATOR_HOST)
+              throw Error('WRONG_PROJECT');
+            const db=adminDb;
+            const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+            const part=(type:string)=>parts.find(p=>p.type===type)?.value;
+            const today=part('year')+'-'+part('month')+'-'+part('day');
+            const report={deployedCommit:'84ca2c26290b74b879ea0341bceec1600ef0a88a',readOnly:true,asOf:today,
+                identity:{} as Record<string,number>,scales:{} as Record<string,number>,provenance:{note:'See production inventory; unknown origin or rights is not automatically authorized.'}};
+            async function scan(name:string,fn:(doc:any)=>Promise<void>){
+              let cursor:any=null,count=0;
+              for(;;){
+                let q=db.collection(name).orderBy(admin.firestore.FieldPath.documentId()).limit(PAGE);
+                if(cursor)q=q.startAfter(cursor);
+                const page=await q.get();
+                if(!page.docs.length)break;
+                count+=page.docs.length;if(count>MAX)throw Error('DOCUMENT_LIMIT');
+                for(const doc of page.docs)await fn(doc);
+                cursor=page.docs.at(-1);if(page.docs.length<PAGE)break;
+              }
+            }
+            await scan('globalSongs',async doc=>{
+              const plan=planIdentityMigration(doc.id,doc.data());
+              inc(report.identity,plan?'eligible_'+plan.classification:diagnoseIdentity(doc.data()));
+            });
+            await scan('scales',async doc=>{
+              try{
+                const classification=await db.runTransaction(async tx=>{
+                  const snap=await tx.get(doc.ref);
+                  if(!snap.exists)return 'missing';
+                  const scale:any={...snap.data(),id:doc.id};
+                  // More conservative than the HTTP diagnostic: no historical or
+                  // date-ambiguous scale receives a newly inferred chart.
+                  if(scale.status!=='published')return 'manual_unpublished_or_completed';
+                  if(typeof scale.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(scale.date)||scale.date<today)
+                    return 'manual_past_or_unknown_date';
+                  if(!valid(scale.organizationId))return 'manual_invalid_tenant';
+                  if(!Array.isArray(scale.songIds)||!scale.songIds.length)return 'manual_empty_setlist';
+                  const plan=await prepareScaleReaderRevisionPins(db,tx,scale.organizationId,scale,scale.songIds,
+                    admin.firestore.FieldValue.serverTimestamp(),true);
+                  if(!plan)return 'manual_missing_plan';
+                  for(const songId of scale.songIds){
+                    const song=await tx.get(db.collection('songs').doc(songId));
+                    const origin=song.data()?.originGlobalSongId;
+                    if(!origin)continue;
+                    if(!valid(origin))return 'manual_invalid_origin';
+                    const source=await tx.get(db.collection('globalSongs').doc(origin));
+                    if(!source.exists||isRightsRestricted(source.data()))return 'manual_restricted_or_missing_origin';
+                  }
+                  return scale.songIds.every((id:string)=>scale.readerRevisionIds?.[id]===plan.readerRevisionIds[id])?'ready':'eligible';
+                  // Never call plan.write(). Read-only transactions enforce this.
+                },{readOnly:true});
+                inc(report.scales,classification);
+              }catch(e:any){
+                if(typeof e?.message==='string'&&/^READER_PIN_[A-Z_]+$/.test(e.message))inc(report.scales,'manual_'+e.message);
+                else throw e;
+              }
+            });
+            console.log(JSON.stringify(report,null,2));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY!,'## Biblioteca Viva dry-run (no writes)\n\n```json\n'+JSON.stringify(report,null,2)+'\n```\n');
+          }
+          main().catch(()=>{console.error('LIBRARY_DRY_RUN_FAILED');process.exitCode=1});
+          TS
+          node --import tsx .library-ops-dry-run.ts
