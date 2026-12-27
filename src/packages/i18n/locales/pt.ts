@@ -25,9 +25,12 @@ export default {
     nav_ecosystem: "Ecossistema",
     nav_pricing: "Planos",
     nav_try_musicscale: "Experimentar MusicScale",
+    nav_free_tools: "Ferramentas gratuitas",
   },
   musicscale: {
     conversion_plans: "Planos",
+    domingo_pronto_tools: "Ferramentas gratuitas",
+    domingo_pronto_cta: "Montar meu culto grátis",
     conversion_trial: "Testar grátis",
     conversion_hero: "Sua equipe pronta <1>antes do culto começar.</1>",
     conversion_whatsapp: "Conversar no WhatsApp",

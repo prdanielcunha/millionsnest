@@ -39,6 +39,7 @@ const EcosystemDataConsole = lazy(() => import('./pages/EcosystemDataConsole.js'
 const TrialManagement = lazy(() => import('./pages/TrialManagement.js').then(module => ({default:module.TrialManagement})));
 const OrganizationPublicPage = lazy(() => import('./pages/OrganizationPublicPage.js').then(module => ({ default: module.OrganizationPublicPage })));
 const MusicScaleLanding = lazy(() => import('./pages/MusicScaleLanding.js').then(module => ({ default: module.MusicScaleLanding })));
+const DomingoPronto = lazy(() => import('./pages/DomingoPronto.js').then(module => ({ default: module.DomingoPronto })));
 const ConnectLaunch = lazy(() => import('./pages/ConnectLaunch.js').then(module => ({ default: module.ConnectLaunch })));
 const EcosystemAppLaunch = lazy(() => import('./pages/EcosystemAppLaunch.js').then(module => ({ default: module.EcosystemAppLaunch })));
 
@@ -113,6 +114,7 @@ export default function App() {
                 <Route path="/admin/database" element={<EcosystemDataConsole />} />
                 <Route path="/ecosystem/data-console" element={<EcosystemDataConsole />} />
                 <Route path="/musicscale" element={<MusicScaleLanding />} />
+                <Route path="/musicscale/domingo-pronto" element={<DomingoPronto />} />
                 <Route path="/termos-de-uso" element={<Terms />} />
                 <Route path="/terms" element={<Terms />} />
                 <Route path="/politica-de-privacidade" element={<Privacy />} />
