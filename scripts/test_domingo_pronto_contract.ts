@@ -242,7 +242,7 @@ for (const trecho of [
 }
 assert.ok(analytics.includes('domingo_pronto_locked_feature'), 'analytics mede função travada');
 assert.ok(rules.includes('domingo_pronto_locked_feature'), 'rules permitem medir função travada');
-assert.ok(rules.includes("'clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal', 'imagem', 'acervo', 'performance', 'ensaio', 'biblioteca', 'kit_pastor'"), 'recurso travado em whitelist');
+assert.ok(rules.includes("'clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal', 'imagem', 'acervo', 'performance', 'ensaio', 'biblioteca', 'kit_pastor', 'demo_transposicao', 'demo_presenca', 'demo_ia'"), 'recurso travado em whitelist');
 
 const imagem = ler('src/lib/domingoProntoImagem.ts');
 assert.ok(imagem.includes("'/brand/musicscale/v1/mark-192.png'"), 'imagem usa logo oficial exata');
@@ -317,3 +317,42 @@ for (const trecho of [
 }
 assert.equal(pagina.split('<KitPastor').length - 1, 2, 'kit do pastor no resultado e em Meus cultos');
 console.log('PASS domingo-pronto conversão: desejo, lacunas, vitrine real, biblioteca e kit do pastor');
+
+
+// --- Cards de anúncio interativos (depois do valor, sem bloquear) ---
+for (const trecho of [
+  'O que muda quando a escala vive no app',
+  'O tom mudou 5 minutos antes do culto?',
+  'Experimente mudar o tom agora',
+  'Demonstração interativa com acordes de exemplo, sem cadastro',
+  'AuthenticPerformance interactive',
+  'Teste de 7 dias, sem cartão',
+  'Quem confirmou? E quem só visualizou?',
+  'A equipe confirma, você respira',
+  'Nomes fictícios, só para você sentir como é saber quem vem',
+  'Simular próxima confirmação',
+  'Sábado à noite, montando tudo sozinho?',
+  'Peça ao assistente, confirme a prévia',
+  'Monta o domingo',
+  'Troca a música da ceia',
+  'Quem ainda não confirmou?',
+  'Isto é um exemplo gravado, não a IA ao vivo',
+  'sem nenhum bloqueio',
+]) {
+  assert.ok(pagina.includes(trecho), `card de anúncio contém: ${trecho}`);
+}
+for (const recurso of ['demo_transposicao', 'demo_presenca', 'demo_ia']) {
+  assert.ok(pagina.includes(recurso), `página registra toque no demo: ${recurso}`);
+  assert.ok(analytics.includes(recurso), `analytics cliente permite ${recurso}`);
+  assert.ok(rules.includes(recurso), `rules permitem ${recurso}`);
+}
+assert.ok(
+  pagina.indexOf('<CardsAnuncioMusicScale') > pagina.indexOf('Compartilhar imagem no WhatsApp'),
+  'cards de anúncio só depois do resultado e das ações de compartilhar',
+);
+assert.ok(
+  pagina.indexOf('<CardsAnuncioMusicScale') > pagina.indexOf('<VitrineMusicScale compartilhado'),
+  'vitrine de telas reais continua antes dos cards interativos',
+);
+assert.ok(!/14 dias/.test(pagina), 'cards sem teste de 14 dias: continua 7 dias');
+console.log('PASS domingo-pronto cards: transposição, presença e IA interativos depois do valor');
