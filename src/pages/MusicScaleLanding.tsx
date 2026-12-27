@@ -156,6 +156,7 @@ export function MusicScaleLanding() {
           <a href="/" className="shrink-0" aria-label="MillionsNest"><MillionsNestLogo markOnly className="h-8 w-8 sm:hidden" /><MillionsNestLogo className="hidden h-8 w-auto sm:block" /></a>
           <div className="flex items-center gap-2 sm:gap-3">
             <LanguageSwitcher />
+            <a href="/musicscale/domingo-pronto" className="hidden min-h-11 items-center text-sm font-semibold text-[#B9C4D3] hover:text-white md:inline-flex">{t('musicscale:domingo_pronto_tools')}</a>
             <a href="#pricing-section" className="hidden text-sm font-semibold text-[#B9C4D3] hover:text-white sm:block">{t('musicscale:conversion_plans')}</a>
             <button type="button" onClick={handleStartTrial} className="min-h-11 rounded-xl bg-white px-3 sm:px-5 text-sm font-bold text-[#0B0F19] transition hover:bg-[#DCEBFF]">{t('musicscale:conversion_trial')}</button>
           </div>
@@ -174,6 +175,7 @@ export function MusicScaleLanding() {
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[#B9C4D3] sm:text-lg">{t('musicscale:hero_subtitle')}</p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <button type="button" onClick={isSubscribed?handleLaunch:handleStartTrial} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#2475D1] px-5 py-3 text-base font-semibold text-white hover:bg-[#2067B9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{isSubscribed?t('musicscale:open_app'):t('musicscale:hero_cta_primary')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
+              <a href="/musicscale/domingo-pronto" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-fuchsia-300/35 bg-gradient-to-r from-fuchsia-500/[.14] via-indigo-500/[.14] to-cyan-400/[.14] px-5 py-3 text-base font-semibold text-white transition hover:border-cyan-300/60 hover:bg-cyan-400/[.12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">{t('musicscale:domingo_pronto_cta')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></a>
               <WhatsAppButton className="min-h-14" />
             </div>
             <p className="mt-3 text-sm text-[#B9C4D3]">{t('musicscale:editorial_trial')}</p>

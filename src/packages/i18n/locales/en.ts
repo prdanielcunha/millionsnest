@@ -16,9 +16,12 @@ export default {
     nav_ecosystem: "Ecosystem",
     nav_pricing: "Plans",
     nav_try_musicscale: "Try MusicScale",
+    nav_free_tools: "Free tools",
   },
   musicscale: {
     conversion_plans: "Plans",
+    domingo_pronto_tools: "Free tools",
+    domingo_pronto_cta: "Build my service for free",
     conversion_trial: "Try for free",
     conversion_hero: "Your team ready <1>before the service begins.</1>",
     conversion_whatsapp: "Chat on WhatsApp",

@@ -6,6 +6,7 @@ const base = process.env.CANDIDATE_URL || 'https://www.millionsnest.com';
 const requireConversion = process.env.VERIFY_CONVERSION_LANDING === '1';
 const verifyAuthentic = process.env.VERIFY_AUTHENTIC_PREVIEWS === '1';
 const verifyAuxiliary = process.env.VERIFY_AUTHENTIC_AUXILIARY === '1';
+const verifyDomingoPronto = process.env.VERIFY_DOMINGO_PRONTO === '1';
 const output = process.env.SMOKE_ARTIFACT_DIR || 'artifacts';
 await mkdir(output,{recursive:true});
 const profiles = [
@@ -45,6 +46,18 @@ for (const profile of profiles) {
     const hero=page.getByRole('button',{name:'Começar meus 7 dias grátis',exact:true}).first();
     await visible(hero);
     await checkWidth(); await shot('landing');
+    if(verifyDomingoPronto) {
+      await go('/musicscale/domingo-pronto');
+      await visible(page.getByRole('heading',{name:/Seu domingo/}));
+      await visible(page.getByRole('button',{name:'Santa Ceia',exact:true}));
+      await page.getByRole('button',{name:'Montar a ordem do culto',exact:true}).click();
+      await visible(page.getByRole('heading',{name:'Culto de Santa Ceia organizado',exact:true}));
+      await visible(page.getByRole('button',{name:'WhatsApp',exact:true}));
+      await visible(page.getByRole('button',{name:/Salvar este culto no MusicScale/}));
+      await checkWidth(); await shot('domingo-pronto');
+      await go('/musicscale');
+      await visible(page.locator('#music-hero-title'));
+    }
     if(verifyAuthentic) {
     const repertoire=page.getByTestId('public-ms-repertoire').first();
     await visible(repertoire); await visible(repertoire.getByText('Vitória No Deserto',{exact:true}));

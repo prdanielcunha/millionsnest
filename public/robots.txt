@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /login
+Disallow: /checkout
+Disallow: /trial
+Disallow: /upgrade
+Disallow: /join
+Disallow: /connect
+Disallow: /apps
+Disallow: /ecosystem
+
+Sitemap: https://www.millionsnest.com/sitemap.xml
