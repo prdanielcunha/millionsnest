@@ -3065,18 +3065,40 @@ service cloud.firestore {
       allow delete: if canManageMedleyTemplates(resource.data.get('organizationId', ''));
     }
 
+    // MusicScale server commands are the only authority for catalog links and
+    // pinned reader revisions. Preserve the existing Hub permissions.
+    function noClientLibraryLink() {
+      return incoming().get('originGlobalSongId', '') in ['', null] &&
+        !incoming().keys().hasAny(['originGlobalRevision', 'originGlobalSnapshotDigest']);
+    }
+    function unchangedLibraryLink() {
+      return !incoming().diff(resource.data).affectedKeys().hasAny([
+        'originGlobalSongId', 'originGlobalRevision', 'originGlobalSnapshotDigest'
+      ]);
+    }
+
     match /songs/{songId} {
       allow read: if isAuthenticated() && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
-      allow create: if isAuthenticated() && hasPermission(incoming().get('organizationId', ''), 'canManageRepertoire') && isOrgActive(incoming().get('organizationId', ''));
-      allow update: if isAuthenticated() && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', '')) && (!('organizationId' in request.resource.data) || request.resource.data.get('organizationId', '') == resource.data.get('organizationId', ''));
+      allow create: if isAuthenticated() && noClientLibraryLink() && hasPermission(incoming().get('organizationId', ''), 'canManageRepertoire') && isOrgActive(incoming().get('organizationId', ''));
+      allow update: if isAuthenticated() && unchangedLibraryLink() && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', '')) && (!('organizationId' in request.resource.data) || request.resource.data.get('organizationId', '') == resource.data.get('organizationId', ''));
       allow delete: if isAuthenticated() && hasPermission(resource.data.get('organizationId', ''), 'canManageRepertoire') && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
     }
 
     match /scales/{scaleId} {
       allow read: if isAuthenticated() && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
-      allow create: if isAuthenticated() && hasPermission(incoming().get('organizationId', ''), 'canManageScales') && isOrgActive(incoming().get('organizationId', ''));
-      allow update: if isAuthenticated() && hasPermission(resource.data.get('organizationId', ''), 'canManageScales') && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', '')) && (!('organizationId' in request.resource.data) || request.resource.data.get('organizationId', '') == resource.data.get('organizationId', ''));
+      allow create: if isAuthenticated() && hasPermission(incoming().get('organizationId', ''), 'canManageScales') && isOrgActive(incoming().get('organizationId', '')) && !incoming().keys().hasAny(['readerRevisionIds']);
+      allow update: if isAuthenticated() && hasPermission(resource.data.get('organizationId', ''), 'canManageScales') && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', '')) && (!('organizationId' in request.resource.data) || request.resource.data.get('organizationId', '') == resource.data.get('organizationId', '')) &&
+        !incoming().diff(resource.data).affectedKeys().hasAny(['readerRevisionIds']) &&
+        (!('readerRevisionIds' in resource.data) || !incoming().diff(resource.data).affectedKeys().hasAny(['songIds']) ||
+          incoming().songIds.toSet().difference(resource.data.readerRevisionIds.keys().toSet()).size() == 0);
       allow delete: if isAuthenticated() && hasPermission(resource.data.get('organizationId', ''), 'canManageScales') && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
+    }
+
+    match /scaleReaderRevisions/{revisionId} {
+      allow read, write: if false;
+    }
+    match /scaleReaderMigrationReceipts/{receiptId} {
+      allow read, write: if false;
     }
 
     // Keep response privacy compatible with MusicScale's canonical policy:
@@ -3394,8 +3416,39 @@ service cloud.firestore {
     }
 
     match /globalSongs/{id} {
+      // Preserve the Hub's existing paid access check.
       allow read: if isAuthenticated() && (isSystemAdmin() || isEcosystemSupport() || hasGlobalLibraryFeature());
-      allow write: if isAuthenticated() && isSystemAdmin();
+      allow create, update, delete: if false;
+      match /revisions/{revisionId} {
+        allow read, write: if false;
+      }
+    }
+
+    // These collections contain private provenance, consent, and rights
+    // evidence; even ecosystem curators must access them through server APIs.
+    match /globalLibraryRightsCases/{caseId} { allow read, write: if false; }
+    match /globalLibraryRightsGrants/{globalSongId} {
+      allow read, write: if false;
+      match /revisions/{revisionId} { allow read, write: if false; }
+    }
+    match /globalLibraryRightsBlocks/{fingerprint} { allow read, write: if false; }
+    match /globalLibraryWorkAliases/{workId} { allow read, write: if false; }
+    match /globalLibraryContributionOrigins/{globalSongId} { allow read, write: if false; }
+    match /globalLibraryProvenanceMigrationReceipts/{receiptId} { allow read, write: if false; }
+    match /globalLibrarySharingAudit/{auditId} { allow read, write: if false; }
+    match /globalLibrarySharingPreferences/{orgId} { allow read, write: if false; }
+    match /globalLibraryDiscoverySources/{sourceId} { allow read, write: if false; }
+    match /globalLibraryRevisionProposals/{proposalId} { allow read, write: if false; }
+
+    function librarySharingAuthorized(orgId) {
+      let p = /databases/$(database)/documents/globalLibrarySharingPreferences/$(orgId);
+      let preference = exists(p) ? get(p).data : {};
+      return orgId is string && orgId.size() > 0 &&
+        preference.get('organizationId','') == orgId &&
+        preference.get('enabled',false) == true &&
+        preference.get('noticeVersion','') == 'library-sharing-v1' &&
+        preference.get('revision',0) is int && preference.get('revision',0) > 0 &&
+        preference.get('updatedBy','') is string && preference.get('updatedBy','').size() > 0;
     }
 
     // Only canonical MillionsNest global staff may inspect MusicScale curation.
@@ -3416,7 +3469,9 @@ service cloud.firestore {
 
     match /songSubmissions/{id} {
       allow read: if isAuthenticated() && (isSystemAdmin() || resource.data.get('submittedBy', '') == request.auth.uid);
-      allow create: if isAuthenticated() && hasOrgContext(incoming());
+      allow create: if isAuthenticated() && hasOrgContext(incoming()) &&
+        incoming().get('submittedBy', '') == request.auth.uid &&
+        librarySharingAuthorized(incoming().get('organizationId', ''));
       allow update, delete: if isSystemAdmin();
     }
     
