@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   Check,
@@ -8,18 +8,51 @@ import {
   Clock3,
   Copy,
   Link2,
+  ImageDown,
   ListMusic,
+  Mail,
   MessageCircle,
   Music2,
   Plus,
   Share2,
+  Lock,
   ShieldCheck,
+  Trash2,
   X,
 } from 'lucide-react';
 import { analytics } from '../lib/analytics.js';
+import { useAuth } from '../contexts/AuthContext.js';
+import { gerarImagemCulto } from '../lib/domingoProntoImagem.js';
+import {
+  atualizarCultoSalvo,
+  concluirLinkEmail,
+  ehLinkDeEntrada,
+  emailGuardado,
+  enviarLinkEmail,
+  entrarComGoogle,
+  excluirCultoSalvo,
+  exibirLinkCultoSalvo,
+  garantirPerfil,
+  guardarPendente,
+  lerPendente,
+  lerPerfil,
+  limparPendente,
+  linkCultoSalvo,
+  listarMeusCultos,
+  obterCultoCompartilhado,
+  registrarCompartilhamento,
+  sairDaContaGratis,
+  salvarNovoCulto,
+  salvarPerfilLeve,
+  sessaoMock,
+  type CultoSalvo,
+} from '../lib/domingoProntoConta.js';
 import {
   CULTOS,
   CULTOS_CODIGO,
+  LIMITES_GRATUITO,
+  inicioDaSemana,
+  proximaLiberacao,
   DICA_TRANSICAO,
   MAX_MUSICAS,
   MOMENTOS,
@@ -33,6 +66,8 @@ import {
   montarLinkCompartilhavel,
   ordenarPorMomento,
   parseListaColada,
+  proximoDomingo,
+  fraseDataCulto,
   tempoEstimadoMin,
   type Culto,
   type Momento,
@@ -43,7 +78,7 @@ const GRADIENTE = 'linear-gradient(90deg,#d946ef,#6366f1,#2563eb,#06b6d4)';
 const FOCO =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300';
 
-function registrar(action: string, culto: Culto, quantidade: number) {
+function registrar(action: string, culto: Culto, quantidade: number, recurso?: string) {
   analytics.track('app_usage', {
     app: 'musicscale',
     metadata: {
@@ -51,12 +86,32 @@ function registrar(action: string, culto: Culto, quantidade: number) {
       source: 'domingo_pronto',
       culto: CULTOS_CODIGO[culto],
       faixa: faixaQuantidade(quantidade),
+      ...(recurso ? { recurso } : {}),
     },
   });
 }
 
+type RecursoTravado = 'clonar' | 'cifra_tom' | 'escala_confirmacoes' | 'limite_semanal';
+const CONVITE_TRAVADO: Record<RecursoTravado, { titulo: string; texto: string }> = {
+  clonar: {
+    titulo: 'Clonar o culto da semana passada',
+    texto: 'Na demonstração gratuita você monta cada culto do zero. No aplicativo MusicScale, clona o culto anterior em um toque e só ajusta o que mudou.',
+  },
+  cifra_tom: {
+    titulo: 'Cifra, letra e tom de cada vocal',
+    texto: 'Aqui você conclui o culto sem cifra, manualmente, e compartilha a ordem. No MusicScale cada música guarda cifra e letra, com o tom de cada vocal e transposição em um toque.',
+  },
+  escala_confirmacoes: {
+    titulo: 'Escala da equipe e confirmações',
+    texto: 'Aqui a equipe recebe a ordem das músicas pelo link. No MusicScale você escala vocal e banda, cada pessoa confirma presença e você vê quem falta antes do ensaio.',
+  },
+  limite_semanal: {
+    titulo: 'Você já montou o culto gratuito desta semana',
+    texto: 'Nada foi apagado: seus cultos continuam aqui para ver, editar e compartilhar. O próximo culto gratuito libera na segunda-feira. No MusicScale você monta quantos cultos quiser.',
+  },
+};
+
 export function DomingoPronto() {
-  const navigate = useNavigate();
   const { search } = useLocation();
   const estadoDoLink = useMemo(
     () => decodificarEstado(new URLSearchParams(search).get('c')),
@@ -64,6 +119,7 @@ export function DomingoPronto() {
   );
 
   const [culto, setCulto] = useState<Culto>(estadoDoLink?.culto ?? 'Santa Ceia');
+  const [dataCulto, setDataCulto] = useState<string>(estadoDoLink?.dataCulto ?? proximoDomingo());
   const [musicas, setMusicas] = useState<MusicaDomingoPronto[]>(
     estadoDoLink?.musicas ?? SUGESTOES['Santa Ceia'],
   );
@@ -73,17 +129,33 @@ export function DomingoPronto() {
   const [novaMusica, setNovaMusica] = useState('');
   const [novoMomento, setNovoMomento] = useState<Momento>('Adoração');
   const [aviso, setAviso] = useState<{ texto: string; local: 'lista' | 'geral' | 'resultado' } | null>(null);
+  const { user: usuarioHub } = useAuth();
+  const [usuarioMockQa, setUsuarioMockQa] = useState(() => sessaoMock());
+  const user = usuarioHub ?? usuarioMockQa;
+  const [vista, setVista] = useState<'montar' | 'entrar' | 'link-enviado' | 'meus-cultos'>('montar');
+  const [email, setEmail] = useState(emailGuardado());
+  const [igreja, setIgreja] = useState('');
+  const [cidade, setCidade] = useState('');
+  const [novidades, setNovidades] = useState(false);
+  const [entrando, setEntrando] = useState(false);
+  const [erroEntrada, setErroEntrada] = useState('');
+  const [meusCultos, setMeusCultos] = useState<CultoSalvo[]>([]);
+  const [carregandoCultos, setCarregandoCultos] = useState(false);
+  const [cultoSalvoId, setCultoSalvoId] = useState<string | null>(null);
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [visitanteSalvo, setVisitanteSalvo] = useState(false);
+  const [excluirId, setExcluirId] = useState<string | null>(null);
+  const [convite, setConvite] = useState<RecursoTravado | null>(null);
+  const pendenteProcessado = useRef(false);
   const resultadoRef = useRef<HTMLDivElement>(null);
   const avisoTimer = useRef<number | undefined>(undefined);
 
   const ordenadas = useMemo(() => ordenarPorMomento(musicas), [musicas]);
-  const linkCompartilhavel = useMemo(
-    () =>
-      typeof window === 'undefined'
-        ? ''
-        : montarLinkCompartilhavel(window.location.origin, culto, musicas),
-    [culto, musicas],
-  );
+  const linkCompartilhavel = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    if (cultoSalvoId) return linkCultoSalvo(window.location.origin, cultoSalvoId);
+    return montarLinkCompartilhavel(window.location.origin, culto, musicas, dataCulto);
+  }, [culto, musicas, cultoSalvoId, dataCulto]);
 
   useEffect(() => {
     registrar('domingo_pronto_view', estadoDoLink?.culto ?? 'Santa Ceia', estadoDoLink?.musicas.length ?? 0);
@@ -162,19 +234,24 @@ export function DomingoPronto() {
       </div>
     ) : null;
 
+  const marcarEditado = () => setCultoSalvoId(null);
+
   const trocarCulto = (novoCulto: Culto) => {
+    marcarEditado();
     setCulto(novoCulto);
     setGerado(false);
     if (modo === 'sugestoes') setMusicas(SUGESTOES[novoCulto]);
   };
 
   const usarSugestoes = () => {
+    marcarEditado();
     setModo('sugestoes');
     setMusicas(SUGESTOES[culto]);
     setGerado(false);
   };
 
   const usarListaColada = () => {
+    marcarEditado();
     const parseadas = parseListaColada(listaColada, culto);
     if (parseadas.length === 0) {
       mostrarAviso('Cole pelo menos uma música, uma por linha.', 'lista');
@@ -191,10 +268,13 @@ export function DomingoPronto() {
   };
 
   const adicionarMusica = () => {
+    marcarEditado();
     const nome = limparNome(novaMusica);
     if (!nome) return;
-    if (musicas.length >= MAX_MUSICAS) {
-      mostrarAviso(`O Domingo Pronto monta até ${MAX_MUSICAS} músicas por culto.`);
+    if (musicas.length >= LIMITES_GRATUITO.musicasPorCulto) {
+      mostrarAviso(
+        `No gratuito são até ${LIMITES_GRATUITO.musicasPorCulto} músicas por culto, e você já chegou lá. Dá para concluir e compartilhar assim; no MusicScale não há esse limite.`,
+      );
       return;
     }
     setMusicas((atuais) => [...atuais, { nome, momento: novoMomento }]);
@@ -203,6 +283,7 @@ export function DomingoPronto() {
   };
 
   const mover = (indice: number, direcao: -1 | 1) => {
+    marcarEditado();
     setMusicas((atuais) => {
       const destino = indice + direcao;
       if (destino < 0 || destino >= atuais.length) return atuais;
@@ -248,7 +329,8 @@ export function DomingoPronto() {
 
   const compartilharWhatsApp = () => {
     registrar('domingo_pronto_shared', culto, musicas.length);
-    const texto = encodeURIComponent(mensagemEquipe(culto, linkCompartilhavel));
+    if (user) registrarCompartilhamento(user.uid);
+    const texto = encodeURIComponent(mensagemEquipe(culto, linkCompartilhavel, dataCulto));
     window.open(`https://wa.me/?text=${texto}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -270,7 +352,7 @@ export function DomingoPronto() {
     try {
       await navigator.share({
         title: `Culto de ${culto} — Domingo Pronto`,
-        text: mensagemEquipe(culto, linkCompartilhavel),
+        text: mensagemEquipe(culto, linkCompartilhavel, dataCulto),
         url: linkCompartilhavel,
       });
       registrar('domingo_pronto_shared', culto, musicas.length);
@@ -279,16 +361,325 @@ export function DomingoPronto() {
     }
   };
 
+
+  const compartilharImagem = async (
+    alvo: { culto: Culto; musicas: MusicaDomingoPronto[]; dataCulto: string; link: string },
+  ) => {
+    try {
+      const blob = await gerarImagemCulto(alvo);
+      const arquivo = new File([blob], 'domingo-pronto-culto.png', { type: 'image/png' });
+      const texto = mensagemEquipe(alvo.culto, alvo.link, alvo.dataCulto);
+      registrar('domingo_pronto_image_shared', alvo.culto, alvo.musicas.length, 'imagem');
+      if (user) registrarCompartilhamento(user.uid);
+      if (navigator.canShare?.({ files: [arquivo] })) {
+        await navigator.share({ files: [arquivo], title: fraseDataCulto(alvo.culto, alvo.dataCulto), text: texto });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const baixar = document.createElement('a');
+      baixar.href = url;
+      baixar.download = 'domingo-pronto-culto.png';
+      baixar.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      await copiarTexto(texto);
+      mostrarAviso(
+        'Imagem baixada e mensagem copiada. Anexe a imagem no WhatsApp e cole a mensagem com o link.',
+        'resultado',
+      );
+      window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
+    } catch {
+      mostrarAviso('Não consegui gerar a imagem agora. O link continua funcionando para compartilhar.', 'resultado');
+    }
+  };
+
   const salvarNoMusicScale = async () => {
     registrar('domingo_pronto_save_clicked', culto, musicas.length);
+    try {
+      localStorage.removeItem('mn_domingo_pronto_conta_gratis');
+    } catch {
+      // Segue o fluxo normal de login.
+    }
     sessionStorage.setItem(
       'mn_domingo_pronto',
       JSON.stringify({ culto, musicas: ordenadas, criadoEm: new Date().toISOString() }),
     );
     sessionStorage.setItem('mn_musicscale_trial_after_login', '1');
     await copiarTexto(listaFormatada(culto, musicas));
-    navigate('/login?next=%2Ftrial');
+    window.location.assign('/login?next=%2Ftrial');
   };
+
+  const extrasPerfil = () => ({ igreja, cidade, novidades });
+
+  const carregarMeusCultos = async (uid: string) => {
+    setCarregandoCultos(true);
+    try {
+      const [lista, perfil] = await Promise.all([listarMeusCultos(uid), lerPerfil(uid)]);
+      setMeusCultos(lista);
+      if (perfil) {
+        setIgreja(perfil.igreja);
+        setCidade(perfil.cidade);
+        setNovidades(perfil.novidades);
+      }
+    } catch {
+      mostrarAviso('Não consegui carregar seus cultos agora. Tente de novo em instantes.');
+    } finally {
+      setCarregandoCultos(false);
+    }
+  };
+
+  const abrirMeusCultos = async () => {
+    if (!user) {
+      setVista('entrar');
+      return;
+    }
+    setVista('meus-cultos');
+    await carregarMeusCultos(user.uid);
+  };
+
+  const abrirConvite = (recurso: RecursoTravado) => {
+    registrar('domingo_pronto_locked_feature', culto, musicas.length, recurso);
+    setConvite(recurso);
+  };
+
+  const salvarCultoAtual = async (usuario = user) => {
+    if (!usuario || musicas.length === 0) return;
+    if (musicas.length > LIMITES_GRATUITO.musicasPorCulto) {
+      mostrarAviso(
+        `No gratuito são até ${LIMITES_GRATUITO.musicasPorCulto} músicas por culto. Tire ${musicas.length - LIMITES_GRATUITO.musicasPorCulto} para salvar aqui, ou teste o MusicScale sem esse limite.`,
+        'resultado',
+      );
+      return;
+    }
+    if (!editandoId) {
+      const existentes = meusCultos.length > 0 ? meusCultos : await listarMeusCultos(usuario.uid).catch(() => []);
+      const inicio = inicioDaSemana(new Date()).getTime();
+      const destaSemana = existentes.filter((item) => (item.criadoEm?.getTime() ?? 0) >= inicio).length;
+      if (destaSemana >= LIMITES_GRATUITO.cultosPorSemana) {
+        abrirConvite('limite_semanal');
+        return;
+      }
+    }
+    setEntrando(true);
+    setErroEntrada('');
+    try {
+      await garantirPerfil(usuario, extrasPerfil());
+      if (editandoId) {
+        await atualizarCultoSalvo(editandoId, culto, musicas, dataCulto);
+        setCultoSalvoId(editandoId);
+      } else {
+        const id = await salvarNovoCulto(usuario, culto, musicas, dataCulto);
+        setCultoSalvoId(id);
+        setEditandoId(id);
+      }
+      registrar('domingo_pronto_culto_saved', culto, musicas.length);
+      setVista('meus-cultos');
+      await carregarMeusCultos(usuario.uid);
+      mostrarAviso('Culto salvo na sua área gratuita do Domingo Pronto.', 'geral');
+    } catch {
+      setErroEntrada('Não consegui salvar agora. Confira sua conexão e tente de novo.');
+      mostrarAviso('Não consegui salvar agora. Confira sua conexão e tente de novo.', 'resultado');
+    } finally {
+      setEntrando(false);
+    }
+  };
+
+  const pedirSalvarGratis = () => {
+    registrar('domingo_pronto_save_clicked', culto, musicas.length);
+    if (user) {
+      void salvarCultoAtual();
+      return;
+    }
+    guardarPendente({ culto, dataCulto, musicas: ordenadas, ...extrasPerfil() });
+    setVista('entrar');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const enviarLink = async (event: FormEvent) => {
+    event.preventDefault();
+    const limpo = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpo)) {
+      setErroEntrada('Confira o e-mail: parece incompleto.');
+      return;
+    }
+    setEntrando(true);
+    setErroEntrada('');
+    guardarPendente({ culto, dataCulto, musicas: ordenadas, ...extrasPerfil() });
+    registrar('domingo_pronto_signup_started', culto, musicas.length);
+    try {
+      await enviarLinkEmail(limpo);
+      setVista('link-enviado');
+    } catch (erro) {
+      const codigo = (erro as { code?: string })?.code ?? '';
+      setErroEntrada(
+        codigo === 'domingo/conta-google'
+          ? 'Este e-mail já tem conta MillionsNest pelo Google. Toque em “Continuar com o Google” para entrar na mesma conta, sem cadastro duplicado.'
+          : codigo === 'auth/operation-not-allowed'
+            ? 'O link por e-mail está sendo liberado. Use o Google por enquanto, é grátis do mesmo jeito.'
+            : 'Não consegui enviar o link agora. Tente de novo ou entre com o Google.',
+      );
+    } finally {
+      setEntrando(false);
+    }
+  };
+
+  const entrarGoogle = async () => {
+    setEntrando(true);
+    setErroEntrada('');
+    guardarPendente({ culto, dataCulto, musicas: ordenadas, ...extrasPerfil() });
+    registrar('domingo_pronto_signup_started', culto, musicas.length);
+    try {
+      const usuario = await entrarComGoogle();
+      setUsuarioMockQa(sessaoMock());
+      registrar('domingo_pronto_signup_completed', culto, musicas.length);
+      await salvarCultoAtual(usuario);
+    } catch (erro) {
+      const codigo = (erro as { code?: string })?.code ?? '';
+      setErroEntrada(
+        codigo === 'auth/account-exists-with-different-credential'
+          ? 'Este e-mail já tem conta MillionsNest por link de e-mail. Peça o link acima para entrar na mesma conta, sem cadastro duplicado.'
+          : 'A entrada com o Google não foi concluída. Tente de novo.',
+      );
+      setEntrando(false);
+    }
+  };
+
+  const abrirCultoSalvo = (salvo: CultoSalvo) => {
+    setCulto(salvo.culto);
+    setDataCulto(salvo.dataCulto);
+    setMusicas(salvo.musicas);
+    setModo('tenho');
+    setGerado(true);
+    setEditandoId(salvo.id);
+    setCultoSalvoId(salvo.id);
+    setVisitanteSalvo(false);
+    setVista('montar');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const duplicar = async (_salvo: CultoSalvo) => {
+    abrirConvite('clonar');
+  };
+
+  const excluir = async (salvo: CultoSalvo) => {
+    try {
+      await excluirCultoSalvo(salvo.id);
+      setExcluirId(null);
+      if (editandoId === salvo.id) {
+        setEditandoId(null);
+        setCultoSalvoId(null);
+      }
+      setMeusCultos((atuais) => atuais.filter((item) => item.id !== salvo.id));
+      mostrarAviso('Culto excluído da sua área gratuita.');
+    } catch {
+      mostrarAviso('Não consegui excluir agora. Tente de novo.');
+    }
+  };
+
+  const compartilharSalvo = async (salvo: CultoSalvo) => {
+    const link = linkCultoSalvo(window.location.origin, salvo.id);
+    registrar('domingo_pronto_shared', salvo.culto, salvo.musicas.length);
+    if (user) registrarCompartilhamento(user.uid);
+    const texto = encodeURIComponent(mensagemEquipe(salvo.culto, link, salvo.dataCulto));
+    window.open(`https://wa.me/?text=${texto}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const copiarLinkSalvo = async (salvo: CultoSalvo) => {
+    const copiou = await copiarTexto(linkCultoSalvo(window.location.origin, salvo.id));
+    if (copiou) {
+      registrar('domingo_pronto_shared', salvo.culto, salvo.musicas.length);
+      mostrarAviso('Link curto copiado. É só colar no grupo da equipe.');
+    }
+  };
+
+  const salvarPerfil = async () => {
+    if (!user) return;
+    try {
+      await garantirPerfil(user, extrasPerfil());
+      await salvarPerfilLeve(user.uid, extrasPerfil());
+      mostrarAviso('Dados salvos. Obrigado por contar da sua igreja.');
+    } catch {
+      mostrarAviso('Não consegui salvar seus dados agora.');
+    }
+  };
+
+  const sair = async () => {
+    await sairDaContaGratis();
+    setUsuarioMockQa(null);
+    setMeusCultos([]);
+    setEditandoId(null);
+    setCultoSalvoId(null);
+    setVista('montar');
+    mostrarAviso('Você saiu da conta gratuita. Seus cultos continuam salvos para quando voltar.');
+  };
+
+  // Link curto de culto salvo (?s=id): leitura pública, sem expor a dona.
+  useEffect(() => {
+    const id = new URLSearchParams(search).get('s');
+    if (!id) return;
+    let ativo = true;
+    obterCultoCompartilhado(id)
+      .then((salvo) => {
+        if (!ativo || !salvo) return;
+        setCulto(salvo.culto);
+        setDataCulto(salvo.dataCulto);
+        setMusicas(salvo.musicas);
+        setModo('tenho');
+        setGerado(true);
+        setCultoSalvoId(salvo.id);
+        setVisitanteSalvo(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+    };
+  }, [search]);
+
+  // Retorno do link mágico: conclui a entrada e salva o culto pendente.
+  useEffect(() => {
+    if (!ehLinkDeEntrada(window.location.href) || pendenteProcessado.current) return;
+    const emailSalvo = emailGuardado();
+    if (!emailSalvo) {
+      setVista('entrar');
+      setErroEntrada('Abra o link no mesmo aparelho ou informe seu e-mail para concluir.');
+      return;
+    }
+    pendenteProcessado.current = true;
+    setEntrando(true);
+    concluirLinkEmail(emailSalvo, window.location.href)
+      .then(async (usuario) => {
+        setUsuarioMockQa(sessaoMock());
+        window.history.replaceState(null, '', '/musicscale/domingo-pronto');
+        registrar('domingo_pronto_signup_completed', culto, musicas.length);
+        const pendente = lerPendente();
+        if (pendente) {
+          setCulto(pendente.culto);
+          setMusicas(pendente.musicas);
+          setIgreja(pendente.igreja);
+          setCidade(pendente.cidade);
+          setNovidades(pendente.novidades);
+          await garantirPerfil(usuario, pendente);
+          setDataCulto(pendente.dataCulto);
+          const id = await salvarNovoCulto(usuario, pendente.culto, pendente.musicas, pendente.dataCulto);
+          setCultoSalvoId(id);
+          setEditandoId(id);
+          setGerado(true);
+          registrar('domingo_pronto_culto_saved', pendente.culto, pendente.musicas.length);
+          limparPendente();
+        }
+        setVista('meus-cultos');
+        await carregarMeusCultos(usuario.uid);
+        mostrarAviso('Pronto: seu culto está salvo na sua área gratuita.');
+      })
+      .catch((erro) => {
+        console.warn('[DomingoPronto] link de entrada recusado:', (erro as { code?: string })?.code ?? 'sem-codigo', erro instanceof Error ? erro.stack : '');
+        setVista('entrar');
+        setErroEntrada('Esse link expirou ou já foi usado. Peça um novo link abaixo.');
+      })
+      .finally(() => setEntrando(false));
+    // Somente na abertura com link de entrada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#050914] font-sans text-[#F7F9FF]" style={{ colorScheme: 'dark' }}>
@@ -306,7 +697,7 @@ export function DomingoPronto() {
             <img
               src="/brand/musicscale/v1/mark-192.png"
               alt=""
-              className="h-11 w-11 rounded-[14px] object-cover shadow-[0_10px_30px_rgba(124,58,237,.35)]"
+              className="h-11 w-11 object-contain"
             />
             <span className="leading-tight">
               <span className="block text-[17px] font-bold tracking-tight">MusicScale</span>
@@ -315,29 +706,24 @@ export function DomingoPronto() {
           </Link>
           <nav aria-label="MusicScale" className="ml-auto flex items-center gap-2 sm:gap-5">
             <span className="hidden text-sm font-medium text-[#CBD5E1] sm:block">Ferramentas gratuitas</span>
-            <Link
-              to="/musicscale#pricing-section"
-              className={`hidden min-h-11 items-center text-sm font-medium text-[#A7B4CC] transition hover:text-white sm:inline-flex ${FOCO} rounded-lg px-1`}
+            <button
+              type="button"
+              onClick={() => void abrirMeusCultos()}
+              className={`inline-flex min-h-11 items-center rounded-full px-3 text-sm font-bold text-blue-100 transition hover:bg-white/[.07] hover:text-white ${FOCO}`}
             >
-              Planos
-            </Link>
-            <Link
-              to="/login?next=%2Ftrial"
-              className={`inline-flex min-h-11 items-center rounded-full border border-cyan-300/35 bg-cyan-400/[.07] px-4 text-sm font-bold text-cyan-100 transition hover:bg-cyan-400/[.14] ${FOCO}`}
-            >
-              Teste grátis
-            </Link>
+              {user ? 'Meus cultos' : 'Entrar grátis'}
+            </button>
           </nav>
         </header>
 
         <main>
           <section className="pt-12 sm:pt-16" aria-labelledby="domingo-pronto-titulo">
             <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-cyan-300">
-              Ferramenta gratuita · sem cadastro
+              Ferramenta gratuita · monte sem cadastro
             </p>
             <h1
               id="domingo-pronto-titulo"
-              className="mt-4 max-w-[760px] text-balance text-[clamp(2.6rem,7vw,4.6rem)] font-extrabold leading-[1.02] tracking-[-.045em]"
+              className="mt-4 max-w-[760px] text-balance text-[clamp(2.35rem,6vw,3.7rem)] font-extrabold leading-[1.04] tracking-[-.045em]"
             >
               Seu domingo,
               <br />
@@ -348,18 +734,19 @@ export function DomingoPronto() {
                 pronto em 1 minuto.
               </span>
             </h1>
-            <p className="mt-5 max-w-[620px] text-base leading-relaxed text-[#A7B4CC] sm:text-lg">
-              Cole as músicas que você já escolheu. O MusicScale organiza a ordem, os momentos do
-              culto e a mensagem para a equipe.
+            <p className="mt-4 max-w-[560px] text-[15px] leading-relaxed text-[#A7B4CC] sm:text-base">
+              Cole as músicas que você já escolheu e receba a ordem do culto pronta para enviar à equipe.
             </p>
-            {estadoDoLink && (
+            {(estadoDoLink || visitanteSalvo) && (
               <p className="mt-5 inline-flex max-w-full items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-400/[.07] px-4 py-2 text-sm text-cyan-100">
                 <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Culto compartilhado com você. Pode editar e montar o seu.
+                Culto compartilhado com você. Use como base, edite e monte o seu.
               </p>
             )}
           </section>
 
+          {vista === 'montar' && (
+            <>
           <div className="mt-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.02fr_.98fr] lg:gap-8">
             <section
               aria-label="Montar o culto"
@@ -397,6 +784,26 @@ export function DomingoPronto() {
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="mt-5">
+                <label htmlFor="data-culto" className="text-sm font-semibold text-blue-50">
+                  Data do culto
+                </label>
+                <input
+                  id="data-culto"
+                  type="date"
+                  value={dataCulto}
+                  onChange={(event) => {
+                    setDataCulto(event.target.value);
+                    marcarEditado();
+                  }}
+                  className={`mt-2 min-h-12 w-full rounded-2xl border border-sky-200/[.16] bg-[#0B1B2A] px-4 text-[15px] text-white [color-scheme:dark] sm:w-[240px] ${FOCO}`}
+                />
+                <p className="mt-2 text-xs text-[#8FA1BD]">
+                  {fraseDataCulto(culto, dataCulto)} — é essa frase que vai na imagem e na
+                  mensagem para a equipe.
+                </p>
               </div>
 
               <div className="mt-8 flex items-center gap-2.5">
@@ -477,7 +884,7 @@ export function DomingoPronto() {
                       {indice + 1}
                     </span>
                     <span className="min-w-[170px] flex-1">
-                      <span className="block truncate text-[15px] font-semibold tracking-[-.01em]">
+                      <span className="block truncate text-sm font-semibold tracking-[-.01em]">
                         {musica.nome}
                       </span>
                       <span className="mt-0.5 block text-xs text-[#A7B4CC]">
@@ -492,6 +899,7 @@ export function DomingoPronto() {
                       value={musica.momento}
                       onChange={(event) => {
                         const momento = event.target.value as Momento;
+                        marcarEditado();
                         setMusicas((atuais) =>
                           atuais.map((item, i) => (i === indice ? { ...item, momento } : item)),
                         );
@@ -530,6 +938,7 @@ export function DomingoPronto() {
                       type="button"
                       aria-label={`Remover ${musica.nome}`}
                       onClick={() => {
+                        marcarEditado();
                         setMusicas((atuais) => atuais.filter((_, i) => i !== indice));
                         setGerado(false);
                       }}
@@ -605,7 +1014,7 @@ export function DomingoPronto() {
               </button>
               <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-[#8FA1BD]">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Sem cadastro. Nada é salvo em servidor: o link carrega a sua lista.
+                Monte e compartilhe sem cadastro. Para guardar seus cultos, salve grátis com seu e-mail.
               </p>
             </section>
 
@@ -619,7 +1028,7 @@ export function DomingoPronto() {
                 <>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-lg font-bold tracking-[-.02em]">
+                      <h2 className="text-base font-bold tracking-[-.02em]">
                         Culto de {culto} organizado
                       </h2>
                       <p className="mt-1 text-sm text-[#A7B4CC]">
@@ -644,8 +1053,8 @@ export function DomingoPronto() {
                           aria-hidden="true"
                           className="absolute -left-[25px] top-[15px] h-[9px] w-[9px] rounded-full bg-sky-400 shadow-[0_0_0_4px_rgba(14,165,233,.14)]"
                         />
-                        <span className="block text-[15px] font-semibold">{musica.nome}</span>
-                        <span className="mt-0.5 block text-[13px] leading-relaxed text-[#A7B4CC]">
+                        <span className="block text-sm font-semibold leading-snug">{musica.nome}</span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-[#93A5BE]">
                           {musica.momento} · {DICA_TRANSICAO[musica.momento]}
                         </span>
                       </li>
@@ -666,12 +1075,21 @@ export function DomingoPronto() {
                       title={linkCompartilhavel}
                     >
                       <Link2 className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
-                      <span className="truncate">{exibirLinkCompartilhavel(linkCompartilhavel)}</span>
+                      <span className="truncate">{cultoSalvoId ? exibirLinkCultoSalvo(linkCompartilhavel) : exibirLinkCompartilhavel(linkCompartilhavel)}</span>
                     </p>
                     <p className="mt-2 text-xs leading-relaxed text-[#8FA1BD]">
                       Quem tiver o link vê esta lista. Compartilhe só com a sua equipe.
                     </p>
-                    <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                    <button
+                      type="button"
+                      onClick={() => void compartilharImagem({ culto, musicas, dataCulto, link: linkCompartilhavel })}
+                      className={`mt-4 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-white shadow-[0_14px_34px_rgba(79,70,229,.35)] transition motion-safe:hover:brightness-110 ${FOCO}`}
+                      style={{ background: GRADIENTE }}
+                    >
+                      <ImageDown className="h-4 w-4" aria-hidden="true" />
+                      Compartilhar imagem no WhatsApp
+                    </button>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
                       <button
                         type="button"
                         onClick={compartilharWhatsApp}
@@ -704,24 +1122,54 @@ export function DomingoPronto() {
                   <div className="mt-5 rounded-2xl border border-violet-300/[.2] bg-violet-500/[.07] p-4">
                     <h3 className="flex items-center gap-2 text-[15px] font-bold">
                       <Music2 className="h-4 w-4 text-fuchsia-300" aria-hidden="true" />
-                      Quer salvar e escalar a equipe?
+                      Guarde este culto para a próxima semana
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-[#B9C4D3]">
-                      Ao continuar, a lista organizada é copiada para você colar no assistente de
-                      criação do MusicScale. Lá entram escala, tom de cada vocal e confirmações.
+                      Salve grátis com seu e-mail, aqui no Domingo Pronto. Sem cartão, sem senha
+                      nova e sem mexer na escala ou no repertório da sua igreja no app.
                     </p>
                     <button
                       type="button"
-                      onClick={salvarNoMusicScale}
-                      className={`mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-cyan-300/[.38] bg-cyan-400/[.08] px-4 text-sm font-extrabold text-cyan-50 transition hover:bg-cyan-400/[.15] ${FOCO}`}
+                      disabled={entrando}
+                      onClick={pedirSalvarGratis}
+                      className={`mt-3 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-white shadow-[0_14px_34px_rgba(79,70,229,.35)] transition motion-safe:hover:brightness-110 disabled:opacity-60 ${FOCO}`}
+                      style={{ background: GRADIENTE }}
                     >
-                      Salvar este culto no MusicScale
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                      {entrando ? 'Salvando…' : editandoId ? 'Salvar alterações grátis' : 'Salvar meus cultos grátis'}
                     </button>
-                    <p className="mt-2 text-center text-xs text-[#8FA1BD]">
-                      7 dias grátis, sem cartão.
-                    </p>
                   </div>
+                  <div className="mt-4 border-t border-sky-200/[.09] pt-3">
+                    <p className="text-xs font-medium text-[#8FA1BD]">Quando quiser ir além</p>
+                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                      {([
+                        ['clonar', 'Clonar semana passada'],
+                        ['cifra_tom', 'Cifra e tons'],
+                        ['escala_confirmacoes', 'Escala e confirmações'],
+                      ] as Array<[RecursoTravado, string]>).map(([recurso, rotulo]) => (
+                        <button
+                          key={recurso}
+                          type="button"
+                          onClick={() => abrirConvite(recurso)}
+                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-[13px] font-medium text-[#A7B4CC] transition hover:text-white ${FOCO}`}
+                        >
+                          <Lock className="h-3.5 w-3.5 text-[#8FA1BD]" aria-hidden="true" />
+                          {rotulo}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={salvarNoMusicScale}
+                    className={`mt-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-sky-200/[.1] bg-white/[.025] px-4 text-left transition hover:bg-white/[.05] ${FOCO}`}
+                  >
+                    <span className="text-[13px] leading-snug text-[#A7B4CC]">
+                      <span className="font-semibold text-blue-50">Conheça o MusicScale</span>
+                      {' '}· escala, cifra e confirmações da equipe
+                    </span>
+                    <span className="shrink-0 text-[13px] font-semibold text-cyan-200">Teste grátis por 7 dias</span>
+                  </button>
                 </>
               ) : (
                 <div className="flex min-h-[320px] flex-col items-center justify-center text-center">
@@ -750,7 +1198,7 @@ export function DomingoPronto() {
             {[
               ['1 · Cole ou escolha', 'A lista que já está no seu WhatsApp, ou sugestões pelo tipo de culto.'],
               ['2 · Organize os momentos', 'Abertura, adoração, Ceia, resposta e encerramento na ordem certa.'],
-              ['3 · Envie para a equipe', 'Um link bonito com a ordem das músicas, sem criar conta.'],
+              ['3 · Envie e guarde grátis', 'Link para a equipe e seus cultos salvos com e-mail, sem pagar nada.'],
             ].map(([titulo, texto]) => (
               <article
                 key={titulo}
@@ -762,8 +1210,385 @@ export function DomingoPronto() {
             ))}
           </section>
 
+            </>
+          )}
+
+          {vista === 'entrar' && (
+            <section
+              aria-labelledby="entrar-titulo"
+              className="mx-auto mt-10 w-full max-w-[560px] rounded-[24px] border border-sky-200/[.16] bg-white/[.045] p-6 shadow-[0_28px_80px_rgba(2,6,23,.42)] backdrop-blur-xl sm:p-8"
+            >
+              <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-cyan-300">
+                Sua conta MillionsNest · grátis, sem cartão
+              </p>
+              <h2 id="entrar-titulo" className="mt-3 text-2xl font-extrabold tracking-[-.03em]">
+                Salve seus cultos com seu e-mail
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#A7B4CC]">
+                Cadastre-se aqui mesmo, sem sair desta página: enviamos um link de entrada
+                para o seu e-mail e você continua aqui. Por baixo é a sua conta MillionsNest,
+                começando pelo Domingo Pronto gratuito — a mesma conta vale depois no painel e
+                nos produtos que você assinar. Sem senha nova, sem pagamento e sem mexer na
+                escala ou no repertório da sua igreja no app. Seu culto atual é salvo
+                automaticamente ao entrar.
+              </p>
+
+              {erroEntrada && (
+                <p role="alert" className="mt-4 rounded-2xl border border-rose-300/[.3] bg-rose-500/[.08] px-4 py-3 text-sm font-medium text-rose-100">
+                  {erroEntrada}
+                </p>
+              )}
+
+              <form onSubmit={enviarLink} className="mt-6">
+                <label htmlFor="email-gratis" className="text-sm font-semibold text-blue-50">
+                  Seu e-mail
+                </label>
+                <input
+                  id="email-gratis"
+                  type="email"
+                  autoComplete="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="voce@exemplo.com"
+                  className={`mt-2 min-h-[52px] w-full rounded-2xl border border-sky-200/[.16] bg-[#020617]/50 px-4 text-[15px] text-white placeholder:text-[#7C8AA5] ${FOCO}`}
+                />
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="igreja-gratis" className="text-sm font-semibold text-blue-50">
+                      Sua igreja <span className="font-normal text-[#8FA1BD]">(opcional)</span>
+                    </label>
+                    <input
+                      id="igreja-gratis"
+                      value={igreja}
+                      onChange={(event) => setIgreja(event.target.value)}
+                      maxLength={120}
+                      placeholder="Nome da igreja"
+                      className={`mt-2 min-h-12 w-full rounded-2xl border border-sky-200/[.16] bg-[#020617]/50 px-4 text-[15px] text-white placeholder:text-[#7C8AA5] ${FOCO}`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="cidade-gratis" className="text-sm font-semibold text-blue-50">
+                      Cidade <span className="font-normal text-[#8FA1BD]">(opcional)</span>
+                    </label>
+                    <input
+                      id="cidade-gratis"
+                      value={cidade}
+                      onChange={(event) => setCidade(event.target.value)}
+                      maxLength={120}
+                      placeholder="Sua cidade"
+                      className={`mt-2 min-h-12 w-full rounded-2xl border border-sky-200/[.16] bg-[#020617]/50 px-4 text-[15px] text-white placeholder:text-[#7C8AA5] ${FOCO}`}
+                    />
+                  </div>
+                </div>
+                <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-[#B9C4D3]">
+                  <input
+                    type="checkbox"
+                    checked={novidades}
+                    onChange={(event) => setNovidades(event.target.checked)}
+                    className={`mt-1 h-5 w-5 shrink-0 accent-cyan-400 ${FOCO}`}
+                  />
+                  Quero receber novidades e dicas do MusicScale por e-mail. Opcional, sem spam.
+                </label>
+                <button
+                  type="submit"
+                  disabled={entrando}
+                  className={`mt-5 inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-extrabold text-white shadow-[0_16px_38px_rgba(79,70,229,.38)] transition motion-safe:hover:brightness-110 disabled:opacity-60 ${FOCO}`}
+                  style={{ background: GRADIENTE }}
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  {entrando ? 'Enviando…' : 'Receber link e salvar grátis'}
+                </button>
+              </form>
+
+              <div className="my-5 flex items-center gap-3" aria-hidden="true">
+                <span className="h-px flex-1 bg-sky-200/[.14]" />
+                <span className="text-xs font-bold uppercase tracking-[.14em] text-[#8FA1BD]">ou</span>
+                <span className="h-px flex-1 bg-sky-200/[.14]" />
+              </div>
+              <button
+                type="button"
+                disabled={entrando}
+                onClick={() => void entrarGoogle()}
+                className={`inline-flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl border border-sky-200/[.2] bg-white/[.05] px-4 text-sm font-extrabold text-blue-50 transition hover:bg-white/[.09] disabled:opacity-60 ${FOCO}`}
+              >
+                <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                </svg>
+                Continuar com o Google
+              </button>
+              <button
+                type="button"
+                onClick={() => setVista('montar')}
+                className={`mt-4 min-h-11 w-full rounded-2xl px-4 text-sm font-bold text-[#A7B4CC] transition hover:bg-white/[.06] hover:text-white ${FOCO}`}
+              >
+                Voltar ao culto
+              </button>
+              <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-xs leading-relaxed text-[#8FA1BD]">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Seus cultos ficam na sua área do Domingo Pronto. Só você edita; quem recebe o
+                link só vê a ordem das músicas.
+              </p>
+            </section>
+          )}
+
+          {vista === 'link-enviado' && (
+            <section
+              aria-labelledby="link-enviado-titulo"
+              className="mx-auto mt-10 w-full max-w-[560px] rounded-[24px] border border-cyan-300/[.2] bg-white/[.045] p-6 text-center shadow-[0_28px_80px_rgba(2,6,23,.42)] backdrop-blur-xl sm:p-8"
+            >
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-300/[.22] bg-cyan-400/[.08]" aria-hidden="true">
+                <Mail className="h-6 w-6 text-cyan-300" />
+              </span>
+              <h2 id="link-enviado-titulo" className="mt-5 text-2xl font-extrabold tracking-[-.03em]">
+                Link enviado para {email}
+              </h2>
+              <p className="mx-auto mt-3 max-w-[420px] text-sm leading-relaxed text-[#A7B4CC]">
+                Abra seu e-mail neste aparelho e toque no link. Seu culto é salvo
+                automaticamente e você cai em “Meus cultos”. Se não chegar em alguns minutos,
+                confira o spam ou peça um novo link.
+              </p>
+              <button
+                type="button"
+                onClick={() => setVista('entrar')}
+                className={`mt-6 min-h-12 w-full rounded-2xl border border-sky-200/[.2] bg-white/[.05] px-4 text-sm font-extrabold text-blue-50 transition hover:bg-white/[.09] ${FOCO}`}
+              >
+                Usar outro e-mail ou o Google
+              </button>
+            </section>
+          )}
+
+          {vista === 'meus-cultos' && (
+            <section aria-labelledby="meus-cultos-titulo" className="mx-auto mt-10 w-full max-w-[860px]">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-cyan-300">
+                    Sua área gratuita
+                  </p>
+                  <h2 id="meus-cultos-titulo" className="mt-2 text-[28px] font-extrabold tracking-[-.035em]">
+                    Meus cultos
+                  </h2>
+                  <p className="mt-2 max-w-[520px] text-sm leading-relaxed text-[#A7B4CC]">
+                    {user?.email ? `Salvos em ${user.email}. ` : ''}
+                    Ajuste, compartilhe e guarde o culto da semana.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditandoId(null);
+                      setCultoSalvoId(null);
+                      setGerado(false);
+                      setVista('montar');
+                    }}
+                    className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-white transition motion-safe:hover:brightness-110 ${FOCO}`}
+                    style={{ background: GRADIENTE }}
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Novo culto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void sair()}
+                    className={`min-h-12 rounded-2xl border border-sky-200/[.2] bg-white/[.05] px-4 text-sm font-bold text-blue-50 transition hover:bg-white/[.09] ${FOCO}`}
+                  >
+                    Sair
+                  </button>
+                </div>
+              </div>
+
+              {avisoInline('geral')}
+
+              {carregandoCultos ? (
+                <p className="mt-8 rounded-[20px] border border-sky-200/[.12] bg-white/[.035] p-6 text-sm text-[#A7B4CC]" role="status">
+                  Carregando seus cultos…
+                </p>
+              ) : meusCultos.length === 0 ? (
+                <div className="mt-8 rounded-[20px] border border-sky-200/[.12] bg-white/[.035] p-6 text-center">
+                  <ListMusic className="mx-auto h-7 w-7 text-cyan-300" aria-hidden="true" />
+                  <h3 className="mt-4 text-lg font-bold">Nenhum culto salvo ainda</h3>
+                  <p className="mx-auto mt-2 max-w-[420px] text-sm leading-relaxed text-[#A7B4CC]">
+                    Monte o culto da semana e salve aqui para duplicar no próximo domingo sem
+                    começar do zero.
+                  </p>
+                </div>
+              ) : (
+                <ul className="mt-8 grid gap-4 sm:grid-cols-2" aria-label="Cultos salvos">
+                  {meusCultos.slice(0, LIMITES_GRATUITO.historicoVisivel).map((salvo) => (
+                    <li
+                      key={salvo.id}
+                      className="min-w-0 overflow-hidden rounded-[22px] border border-sky-200/[.14] bg-white/[.04] p-5 shadow-[0_20px_55px_rgba(2,6,23,.3)] backdrop-blur"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-[15px] font-bold tracking-[-.02em]">{salvo.titulo}</h3>
+                          <p className="mt-1 text-[13px] text-[#A7B4CC]">
+                            {salvo.musicas.length} {salvo.musicas.length === 1 ? 'música' : 'músicas'} · ≈ {tempoEstimadoMin(salvo.musicas)} min
+                            {salvo.atualizadoEm
+                              ? ` · ${salvo.atualizadoEm.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}`
+                              : ''}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-cyan-300/[.22] px-3 py-1 text-[11px] font-extrabold text-cyan-100">
+                          {salvo.culto}
+                        </span>
+                      </div>
+                      <p className="mt-3 line-clamp-2 break-words text-[13px] leading-relaxed text-[#B9C4D3]">
+                        {ordenarPorMomento(salvo.musicas).map((musica) => musica.nome).join(' · ')}
+                      </p>
+                      <p className="mt-3 flex items-center gap-2 truncate rounded-full border border-cyan-300/[.18] bg-[#020617]/45 px-3 py-2 text-[12px] font-semibold text-cyan-200">
+                        <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {exibirLinkCultoSalvo(linkCultoSalvo(window.location.origin, salvo.id))}
+                        </span>
+                      </p>
+                      <div className="mt-4 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => abrirCultoSalvo(salvo)}
+                          className={`min-h-11 rounded-xl px-3 text-sm font-extrabold text-white transition motion-safe:hover:brightness-110 ${FOCO}`}
+                          style={{ background: GRADIENTE }}
+                        >
+                          Abrir e editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void duplicar(salvo)}
+                          className={`min-h-11 rounded-xl border border-sky-200/[.2] bg-white/[.05] px-3 text-sm font-bold text-blue-50 transition hover:bg-white/[.09] ${FOCO}`}
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            <Lock className="h-3.5 w-3.5 text-fuchsia-300" aria-hidden="true" />
+                            Clonar culto
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void compartilharSalvo(salvo)}
+                          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-sky-200/[.2] bg-white/[.05] px-3 text-sm font-bold text-blue-50 transition hover:bg-white/[.09] ${FOCO}`}
+                        >
+                          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                          WhatsApp
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void compartilharImagem({
+                            culto: salvo.culto,
+                            musicas: salvo.musicas,
+                            dataCulto: salvo.dataCulto,
+                            link: linkCultoSalvo(window.location.origin, salvo.id),
+                          })}
+                          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-sky-200/[.2] bg-white/[.05] px-3 text-sm font-bold text-blue-50 transition hover:bg-white/[.09] ${FOCO}`}
+                        >
+                          <ImageDown className="h-4 w-4" aria-hidden="true" />
+                          Imagem
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void copiarLinkSalvo(salvo)}
+                          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-sky-200/[.2] bg-white/[.05] px-3 text-sm font-bold text-blue-50 transition hover:bg-white/[.09] ${FOCO}`}
+                        >
+                          <Copy className="h-4 w-4" aria-hidden="true" />
+                          Copiar link
+                        </button>
+                      </div>
+                      {excluirId === salvo.id ? (
+                        <div className="mt-3 rounded-2xl border border-rose-300/[.28] bg-rose-500/[.07] p-3" role="alert">
+                          <p className="text-sm font-semibold text-rose-50">
+                            Excluir este culto? O link dele para de funcionar.
+                          </p>
+                          <div className="mt-3 grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void excluir(salvo)}
+                              className={`min-h-11 rounded-xl bg-rose-500 px-3 text-sm font-extrabold text-white transition hover:bg-rose-400 ${FOCO}`}
+                            >
+                              Excluir
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setExcluirId(null)}
+                              className={`min-h-11 rounded-xl border border-sky-200/[.2] bg-white/[.05] px-3 text-sm font-bold text-blue-50 ${FOCO}`}
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setExcluirId(salvo.id)}
+                          className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-[#94A3B8] transition hover:bg-rose-500/[.08] hover:text-rose-200 ${FOCO}`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          Excluir
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <p className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#8FA1BD]">
+                <span className="font-semibold text-[#B9C4D3]">Sua conta MillionsNest</span>
+                <span aria-hidden="true">·</span>
+                <span>Domingo Pronto ativo, grátis</span>
+              </p>
+
+              <div className="mt-8 rounded-[22px] border border-sky-200/[.12] bg-white/[.035] p-5 backdrop-blur">
+                <h3 className="text-[15px] font-bold">Sua igreja, se quiser contar</h3>
+                <p className="mt-1 text-sm leading-relaxed text-[#A7B4CC]">
+                  Opcional. Ajuda a gente a entender quem o Domingo Pronto está servindo.
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="perfil-igreja" className="text-sm font-semibold text-blue-50">Igreja</label>
+                    <input
+                      id="perfil-igreja"
+                      value={igreja}
+                      onChange={(event) => setIgreja(event.target.value)}
+                      maxLength={120}
+                      placeholder="Nome da igreja"
+                      className={`mt-2 min-h-12 w-full rounded-2xl border border-sky-200/[.16] bg-[#020617]/50 px-4 text-[15px] text-white placeholder:text-[#7C8AA5] ${FOCO}`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="perfil-cidade" className="text-sm font-semibold text-blue-50">Cidade</label>
+                    <input
+                      id="perfil-cidade"
+                      value={cidade}
+                      onChange={(event) => setCidade(event.target.value)}
+                      maxLength={120}
+                      placeholder="Sua cidade"
+                      className={`mt-2 min-h-12 w-full rounded-2xl border border-sky-200/[.16] bg-[#020617]/50 px-4 text-[15px] text-white placeholder:text-[#7C8AA5] ${FOCO}`}
+                    />
+                  </div>
+                </div>
+                <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-[#B9C4D3]">
+                  <input
+                    type="checkbox"
+                    checked={novidades}
+                    onChange={(event) => setNovidades(event.target.checked)}
+                    className={`mt-1 h-5 w-5 shrink-0 accent-cyan-400 ${FOCO}`}
+                  />
+                  Quero receber novidades e dicas do MusicScale por e-mail.
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void salvarPerfil()}
+                  className={`mt-4 min-h-11 rounded-xl border border-cyan-300/[.3] bg-cyan-400/[.07] px-4 text-sm font-extrabold text-cyan-50 transition hover:bg-cyan-400/[.13] ${FOCO}`}
+                >
+                  Salvar dados
+                </button>
+              </div>
+            </section>
+          )}
+
           <footer className="mt-14 flex flex-col items-center gap-3 border-t border-sky-200/[.1] pt-7 text-center">
-            <img src="/brand/musicscale/v1/mark-192.png" alt="" className="h-9 w-9 rounded-xl object-cover" />
+            <img src="/brand/musicscale/v1/mark-192.png" alt="" className="h-9 w-9 object-contain" />
             <p className="text-sm text-[#A7B4CC]">
               Domingo Pronto é uma ferramenta gratuita do{' '}
               <Link to="/musicscale" className={`font-semibold text-cyan-200 hover:text-white ${FOCO} rounded`}>
@@ -775,6 +1600,50 @@ export function DomingoPronto() {
         </main>
       </div>
 
+      {convite && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#020617]/70 p-4 backdrop-blur-sm sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="convite-titulo"
+          onClick={() => setConvite(null)}
+        >
+          <div
+            className="w-full max-w-[480px] rounded-[24px] border border-violet-300/[.25] bg-[#0B1220] p-6 shadow-[0_32px_90px_rgba(2,6,23,.6)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-fuchsia-300">
+              Recurso do MusicScale
+            </p>
+            <h2 id="convite-titulo" className="mt-3 text-xl font-extrabold tracking-[-.025em]">
+              {CONVITE_TRAVADO[convite].titulo}
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#B9C4D3]">
+              {CONVITE_TRAVADO[convite].texto}
+              {convite === 'limite_semanal'
+                ? ` Liberação em ${proximaLiberacao().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}.`
+                : ''}
+            </p>
+            <button
+              type="button"
+              onClick={salvarNoMusicScale}
+              className={`mt-5 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-white shadow-[0_14px_34px_rgba(79,70,229,.35)] transition motion-safe:hover:brightness-110 ${FOCO}`}
+              style={{ background: GRADIENTE }}
+            >
+              Testar o MusicScale grátis
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <p className="mt-2 text-center text-xs text-[#8FA1BD]">7 dias grátis, sem cartão.</p>
+            <button
+              type="button"
+              onClick={() => setConvite(null)}
+              className={`mt-3 min-h-12 w-full rounded-2xl border border-sky-200/[.2] bg-white/[.05] px-4 text-sm font-extrabold text-blue-50 transition hover:bg-white/[.09] ${FOCO}`}
+            >
+              Continuar no gratuito
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

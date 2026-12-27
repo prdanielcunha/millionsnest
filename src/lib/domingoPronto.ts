@@ -21,6 +21,31 @@ export interface MusicaDomingoPronto {
 }
 
 export const MAX_MUSICAS = 12;
+
+/**
+ * Limites do gratuito (decisão de Daniel, 27/12/2026). Único lugar
+ * configurável: 1 culto novo por semana, 6 músicas por culto,
+ * histórico visível dos últimos 8. Compartilhar nunca tem limite.
+ */
+export const LIMITES_GRATUITO = {
+  cultosPorSemana: 1,
+  musicasPorCulto: 6,
+  historicoVisivel: 8,
+} as const;
+
+/** Segunda-feira da semana da data (semana do culto: seg a dom). */
+export function inicioDaSemana(data: Date): Date {
+  const copia = new Date(data.getFullYear(), data.getMonth(), data.getDate());
+  const dia = copia.getDay();
+  copia.setDate(copia.getDate() - ((dia + 6) % 7));
+  return copia;
+}
+
+export function proximaLiberacao(agora = new Date()): Date {
+  const inicio = inicioDaSemana(agora);
+  inicio.setDate(inicio.getDate() + 7);
+  return inicio;
+}
 export const MAX_NOME = 80;
 export const MINUTOS_POR_MUSICA = 5;
 
@@ -36,15 +61,16 @@ export const DICA_TRANSICAO: Record<Momento, string> = {
 export const SUGESTOES: Record<Culto, MusicaDomingoPronto[]> = {
   Domingo: [
     { nome: 'Grandes Coisas', momento: 'Abertura' },
-    { nome: 'Teu Amor Não Falha', momento: 'Adoração' },
-    { nome: 'Quero Conhecer Jesus', momento: 'Adoração' },
-    { nome: 'A Bênção', momento: 'Resposta' },
-    { nome: 'Vitória no Deserto', momento: 'Encerramento' },
+    { nome: 'Santo', momento: 'Adoração' },
+    { nome: 'Bondade de Deus', momento: 'Adoração' },
+    { nome: 'Quero Conhecer Jesus', momento: 'Resposta' },
+    { nome: 'A Bênção', momento: 'Encerramento' },
   ],
   'Santa Ceia': [
     { nome: 'A Mensagem da Cruz', momento: 'Ceia' },
     { nome: 'Vem Cear', momento: 'Ceia' },
     { nome: 'Porque Ele Vive', momento: 'Resposta' },
+    { nome: 'Bondade de Deus', momento: 'Resposta' },
     { nome: 'Consagração', momento: 'Encerramento' },
   ],
   Jovens: [
@@ -157,6 +183,25 @@ interface PayloadCompartilhado {
   v: 1;
   t: Culto;
   s: Array<[string, Momento]>;
+  d?: string;
+}
+
+export function proximoDomingo(agora = new Date()): string {
+  const data = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  const faltam = (7 - data.getDay()) % 7;
+  data.setDate(data.getDate() + (faltam === 0 ? 7 : faltam));
+  return data.toISOString().slice(0, 10);
+}
+
+export function dataValida(valor: unknown): valor is string {
+  return typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(valor) &&
+    !Number.isNaN(new Date(`${valor}T12:00:00`).getTime());
+}
+
+export function fraseDataCulto(culto: Culto, dataISO: string): string {
+  const data = new Date(`${dataISO}T12:00:00`);
+  const extenso = data.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+  return `Culto de ${culto === 'Domingo' ? 'domingo' : culto}, ${extenso}`;
 }
 
 function paraBase64Url(texto: string): string {
@@ -180,10 +225,11 @@ function deBase64Url(valor: string): string | null {
   }
 }
 
-export function codificarEstado(culto: Culto, musicas: MusicaDomingoPronto[]): string {
+export function codificarEstado(culto: Culto, musicas: MusicaDomingoPronto[], dataCulto?: string): string {
   const payload: PayloadCompartilhado = {
     v: 1,
     t: culto,
+    ...(dataValida(dataCulto) ? { d: dataCulto } : {}),
     s: musicas.slice(0, MAX_MUSICAS).map((musica) => [limparNome(musica.nome), musica.momento]),
   };
   return paraBase64Url(JSON.stringify(payload));
@@ -192,7 +238,7 @@ export function codificarEstado(culto: Culto, musicas: MusicaDomingoPronto[]): s
 /** Decodifica o estado do link. Payload inválido é descartado silenciosamente (null). */
 export function decodificarEstado(
   valor: string | null | undefined,
-): { culto: Culto; musicas: MusicaDomingoPronto[] } | null {
+): { culto: Culto; musicas: MusicaDomingoPronto[]; dataCulto: string } | null {
   if (!valor || valor.length > 4000) return null;
   const texto = deBase64Url(valor);
   if (!texto) return null;
@@ -211,14 +257,14 @@ export function decodificarEstado(
       musicas.push({ nome, momento: momento as Momento });
     }
     if (musicas.length === 0) return null;
-    return { culto: payload.t as Culto, musicas };
+    return { culto: payload.t as Culto, musicas, dataCulto: dataValida(payload.d) ? payload.d : proximoDomingo() };
   } catch {
     return null;
   }
 }
 
-export function montarLinkCompartilhavel(origem: string, culto: Culto, musicas: MusicaDomingoPronto[]): string {
-  return `${origem}/musicscale/domingo-pronto?c=${codificarEstado(culto, musicas)}`;
+export function montarLinkCompartilhavel(origem: string, culto: Culto, musicas: MusicaDomingoPronto[], dataCulto?: string): string {
+  return `${origem}/musicscale/domingo-pronto?c=${codificarEstado(culto, musicas, dataCulto)}`;
 }
 
 /**
@@ -239,9 +285,10 @@ export function exibirLinkCompartilhavel(link: string): string {
   }
 }
 
-export function mensagemEquipe(culto: Culto, link: string): string {
+export function mensagemEquipe(culto: Culto, link: string, dataCulto?: string): string {
+  const frase = dataValida(dataCulto) ? fraseDataCulto(culto, dataCulto) : `Culto de ${culto}`;
   return [
-    `Equipe, nosso louvor de ${culto} já está organizado.`,
+    `Equipe, ${frase.charAt(0).toLowerCase()}${frase.slice(1)} já está organizado.`,
     'Abram o link para ver a ordem das músicas e o momento de cada uma:',
     link,
   ].join('\n');

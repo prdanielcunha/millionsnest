@@ -7,7 +7,10 @@ import {
   decodificarEstado,
   distribuirMomentos,
   exibirLinkCompartilhavel,
+  LIMITES_GRATUITO,
   faixaQuantidade,
+  inicioDaSemana,
+  proximaLiberacao,
   listaFormatada,
   mensagemEquipe,
   montarLinkCompartilhavel,
@@ -71,7 +74,9 @@ assert.equal(faixaQuantidade(12), '10-12');
 const musicas = SUGESTOES['Santa Ceia'];
 const codigo = codificarEstado('Santa Ceia', musicas);
 assert.match(codigo, /^[A-Za-z0-9_-]+$/, 'código do link é base64url');
-assert.deepEqual(decodificarEstado(codigo), { culto: 'Santa Ceia', musicas });
+assert.equal(decodificarEstado(codigo)?.culto, 'Santa Ceia');
+assert.deepEqual(decodificarEstado(codigo)?.musicas, musicas);
+assert.equal(decodificarEstado(codificarEstado('Domingo', musicas, '2027-01-04'))?.dataCulto, '2027-01-04', 'data do culto viaja no link');
 assert.equal(
   montarLinkCompartilhavel('https://www.millionsnest.com', 'Santa Ceia', musicas),
   `https://www.millionsnest.com/musicscale/domingo-pronto?c=${codigo}`,
@@ -87,7 +92,7 @@ assert.equal(decodificarEstado(forjado), null, 'momento inventado é rejeitado')
 const nomeLongo = decodificarEstado(codificarEstado('Domingo', [{ nome: 'A'.repeat(200), momento: 'Abertura' }]));
 assert.equal(nomeLongo?.musicas[0].nome.length, 80, 'nome é limitado a 80 caracteres');
 
-assert.match(mensagemEquipe('Santa Ceia', 'https://exemplo.test/x'), /louvor de Santa Ceia/);
+assert.match(mensagemEquipe('Santa Ceia', 'https://exemplo.test/x', '2027-01-04'), /culto de Santa Ceia, 4 de janeiro/);
 assert.equal(
   exibirLinkCompartilhavel(`http://localhost:4173/musicscale/domingo-pronto?c=${codigo}`),
   'millionsnest.com/musicscale/domingo-pronto?c=…',
@@ -100,7 +105,7 @@ assert.equal(
 assert.match(listaFormatada('Santa Ceia', musicas), /1\. A Mensagem da Cruz \(Ceia\)/);
 for (const [culto, sugestoes] of Object.entries(SUGESTOES)) {
   assert.ok(sugestoes.length >= 4, `sugestões de ${culto}`);
-  assert.ok(sugestoes.every((musica) => musica.nome.length <= 80));
+  assert.ok(sugestoes.every((musica) => musica.nome.length <= 28), 'exemplos reais e curtos');
 }
 
 // --- Contrato de rota, entradas e identidade ---
@@ -114,14 +119,18 @@ for (const trecho of [
   '/brand/musicscale/v1/mark-192.png',
   'Seu domingo,',
   'pronto em 1 minuto.',
-  'Ferramenta gratuita · sem cadastro',
+  'Ferramenta gratuita · monte sem cadastro',
   'Já tenho as músicas',
   'Quero sugestões',
   'Montar a ordem do culto',
   'Mensagem pronta para a equipe',
   'Quem tiver o link vê esta lista',
-  'Salvar este culto no MusicScale',
-  'assistente de',
+  'Salvar meus cultos grátis',
+  'Quando quiser ir além',
+  'Meus cultos',
+  'Receber link e salvar grátis',
+  'Continuar com o Google',
+  'sem mexer na escala ou no repertório',
   'mn_domingo_pronto',
   'mn_musicscale_trial_after_login',
   "document.documentElement.lang = 'pt-BR'",
@@ -163,6 +172,9 @@ for (const acao of [
   'domingo_pronto_generated',
   'domingo_pronto_shared',
   'domingo_pronto_save_clicked',
+  'domingo_pronto_signup_started',
+  'domingo_pronto_signup_completed',
+  'domingo_pronto_culto_saved',
 ]) {
   assert.ok(analytics.includes(acao), `analytics cliente permite ${acao}`);
   assert.ok(rules.includes(acao), `rules permitem ${acao}`);
@@ -178,4 +190,66 @@ for (const trecho of ['Disallow: /admin', 'Disallow: /dashboard', 'Disallow: /lo
 }
 assert.ok(ler('firebase.json').includes('musicscale/domingo-pronto$'), 'rota com no-cache no Hosting');
 
-console.log('PASS domingo-pronto: lógica, link compartilhável, rota, entradas, i18n, analytics e SEO');
+// --- Conta gratuita separada do app ---
+const conta = ler('src/lib/domingoProntoConta.ts');
+for (const trecho of [
+  'domingo_pronto_leads',
+  'domingo_pronto_cultos',
+  'sendSignInLinkToEmail',
+  'signInWithEmailLink',
+  'handleCodeInApp: true',
+]) {
+  assert.ok(conta.includes(trecho), `conta gratuita contém: ${trecho}`);
+}
+assert.ok(!conta.includes('organizationId:'), 'conta gratuita não escreve em organização do app');
+assert.ok(!/collection\(db, '(organizations|users|subscriptions)'\)/.test(conta), 'sem escrita em coleções do app/hub');
+for (const trecho of [
+  'match /domingo_pronto_leads/{uid}',
+  'match /domingo_pronto_cultos/{cultoId}',
+  'd.email == request.auth.token.email',
+  'resource.data.compartilhavel == true',
+]) {
+  assert.ok(rules.includes(trecho), `rules contêm: ${trecho}`);
+}
+const authContext = ler('src/contexts/AuthContext.tsx');
+assert.ok(authContext.includes('mn_domingo_pronto_conta_gratis'), 'hub não cria organização para conta gratuita');
+assert.ok(pagina.includes("localStorage.removeItem('mn_domingo_pronto_conta_gratis')"), 'trial limpa a marca e segue o bootstrap normal');
+assert.ok(conta.includes("contaEstado: 'pre_cadastro'"), 'pré-cadastro MillionsNest com produto gratuito ativo');
+assert.ok(rules.includes("request.resource.data.contaEstado == 'pre_cadastro'"), 'cliente não nasce assinante nas Rules');
+assert.ok(pagina.includes('Sua conta MillionsNest'), 'área mostra a conta MillionsNest de forma neutra');
+assert.equal(pagina.split('Teste grátis por 7 dias').length - 1, 1, 'uma presença discreta do teste, depois do valor entregue');
+assert.ok(pagina.indexOf('Teste grátis por 7 dias') > pagina.indexOf('Mensagem pronta para a equipe'), 'convite só depois de montar e compartilhar');
+assert.ok(!pagina.includes('Testar 7 dias grátis'), 'sem cartão de venda em Meus cultos');
+assert.ok(pagina.includes('sem cadastro duplicado'), 'colisão Google x e-mail orienta para a mesma conta');
+
+assert.deepEqual(
+  { ...LIMITES_GRATUITO },
+  { cultosPorSemana: 1, musicasPorCulto: 6, historicoVisivel: 8 },
+  'limites do gratuito: 1 culto/semana, 6 músicas, histórico 8',
+);
+assert.equal(inicioDaSemana(new Date(2026, 11, 27)).getDay(), 1, 'semana começa na segunda');
+assert.equal(proximaLiberacao(new Date(2026, 11, 27)).getDate(), 28, 'libera na segunda seguinte');
+for (const trecho of [
+  'Clonar o culto da semana passada',
+  'Cifra, letra e tom de cada vocal',
+  'Escala da equipe e confirmações',
+  'Testar o MusicScale grátis',
+  'Continuar no gratuito',
+  'Cadastre-se aqui mesmo, sem sair desta página',
+  'domingo_pronto_locked_feature',
+]) {
+  assert.ok(pagina.includes(trecho), `vitrine/cadastro contém: ${trecho}`);
+}
+assert.ok(analytics.includes('domingo_pronto_locked_feature'), 'analytics mede função travada');
+assert.ok(rules.includes('domingo_pronto_locked_feature'), 'rules permitem medir função travada');
+assert.ok(rules.includes("'clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal'"), 'recurso travado em whitelist');
+
+const imagem = ler('src/lib/domingoProntoImagem.ts');
+assert.ok(imagem.includes("'/brand/musicscale/v1/mark-192.png'"), 'imagem usa logo oficial exata');
+assert.ok(pagina.includes('Compartilhar imagem no WhatsApp'), 'botão de imagem no WhatsApp');
+assert.ok(pagina.includes('Data do culto'), 'campo de data do culto');
+assert.ok(!pagina.includes('object-cover'), 'logo sem caixa/fundo, object-contain');
+assert.ok(analytics.includes('domingo_pronto_image_shared'), 'analytics mede imagem compartilhada');
+assert.ok(rules.includes('domingo_pronto_image_shared'), 'rules permitem medir imagem');
+
+console.log('PASS domingo-pronto: lógica, link, rota, entradas, i18n, analytics, SEO e conta gratuita separada');

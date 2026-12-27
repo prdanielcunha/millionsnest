@@ -156,12 +156,24 @@ class AnalyticsManager {
           'domingo_pronto_generated',
           'domingo_pronto_shared',
           'domingo_pronto_save_clicked',
+          'domingo_pronto_signup_started',
+          'domingo_pronto_signup_completed',
+          'domingo_pronto_culto_saved',
         ].includes(metadata.action) &&
         metadata.source === 'domingo_pronto' &&
         ['domingo', 'santa-ceia', 'jovens', 'familia', 'missoes'].includes(metadata.culto) &&
         ['0', '1-3', '4-6', '7-9', '10-12'].includes(metadata.faixa);
 
-      return openedDemo || selectedStep || domingoPronto;
+      // Função vitrine travada: qual desejo foi tocado, sem PII.
+      const domingoProntoTravado =
+        hasExactKeys(['action', 'source', 'culto', 'faixa', 'recurso']) &&
+        ['domingo_pronto_locked_feature', 'domingo_pronto_image_shared'].includes(metadata.action) &&
+        metadata.source === 'domingo_pronto' &&
+        ['domingo', 'santa-ceia', 'jovens', 'familia', 'missoes'].includes(metadata.culto) &&
+        ['0', '1-3', '4-6', '7-9', '10-12'].includes(metadata.faixa) &&
+        ['clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal', 'imagem'].includes(metadata.recurso);
+
+      return openedDemo || selectedStep || domingoPronto || domingoProntoTravado;
     }
 
     return false;
