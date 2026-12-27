@@ -1,0 +1,64 @@
+name: Biblioteca Viva Firestore backup metadata audit
+on:
+  push:
+    branches: [production]
+    paths:
+      - '.github/workflows/library-viva-backup-metadata.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: library-viva-backup-metadata
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Authenticate with existing MillionsNest production WIF
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/mn-prod-github/providers/github
+          service_account: mn-web-deployer@millionsnest.iam.gserviceaccount.com
+      - name: Inspect recovery and managed backup metadata only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          gcloud firestore databases describe --project=millionsnest --database='(default)' --format=json > "$tmp/database.json"
+          location="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["locationId"])' "$tmp/database.json")"
+          test -n "$location"
+          gcloud firestore backups list --project=millionsnest --location="$location" --format=json > "$tmp/backups.json"
+          python3 - "$tmp/database.json" "$tmp/backups.json" <<'PY'
+          import datetime, json, sys
+          with open(sys.argv[1]) as f:
+              db=json.load(f)
+          with open(sys.argv[2]) as f:
+              backups=json.load(f)
+          assert db["name"]=="projects/millionsnest/databases/(default)"
+          def date(value):
+              return datetime.datetime.fromisoformat(value.replace("Z","+00:00"))
+          now=datetime.datetime.now(datetime.timezone.utc)
+          ready=[]
+          for backup in backups:
+              if backup.get("database") != db["name"] or backup.get("state") != "READY":
+                  continue
+              if not backup.get("expireTime") or date(backup["expireTime"])<=now:
+                  continue
+              ready.append({k:backup.get(k) for k in ("name","snapshotTime","expireTime","state")})
+          ready.sort(key=lambda x:x["snapshotTime"] or "", reverse=True)
+          report={"checkedAt":now.isoformat(),"location":db["locationId"],
+              "pitr":db.get("pointInTimeRecoveryEnablement","UNKNOWN"),
+              "earliestVersionTime":db.get("earliestVersionTime"),
+              "versionRetentionPeriod":db.get("versionRetentionPeriod"),
+              "readyUnexpiredBackups":len(ready),"latestManagedBackup":ready[0] if ready else None,
+              "restoreTestPerformed":False,"dataWritten":False,
+              "note":"Metadata only; not a verified restore or approval to migrate."}
+          print(json.dumps(report,indent=2))
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("## Firestore recovery metadata (read-only)\n\n```json\n"+json.dumps(report,indent=2)+"\n```\n")
+          PY
