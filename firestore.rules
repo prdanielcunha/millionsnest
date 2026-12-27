@@ -3577,9 +3577,21 @@ service cloud.firestore {
           musica.nome is string && musica.nome.size() >= 1 && musica.nome.size() <= 80 &&
           musica.momento in ['Abertura', 'Adoração', 'Ceia', 'Resposta', 'Encerramento'];
       }
-      function musicasValidas(lista, indice) {
-        return indice >= lista.size() ||
-          (musicaValida(lista[indice]) && musicasValidas(lista, indice + 1));
+      // Sem recursão (Security Rules não permite): validação desenrolada
+      // para o teto de 12 músicas imposto em cultoValido().
+      function musicasValidas(lista) {
+        return (lista.size() > 0 ? musicaValida(lista[0]) : true) &&
+          (lista.size() > 1 ? musicaValida(lista[1]) : true) &&
+          (lista.size() > 2 ? musicaValida(lista[2]) : true) &&
+          (lista.size() > 3 ? musicaValida(lista[3]) : true) &&
+          (lista.size() > 4 ? musicaValida(lista[4]) : true) &&
+          (lista.size() > 5 ? musicaValida(lista[5]) : true) &&
+          (lista.size() > 6 ? musicaValida(lista[6]) : true) &&
+          (lista.size() > 7 ? musicaValida(lista[7]) : true) &&
+          (lista.size() > 8 ? musicaValida(lista[8]) : true) &&
+          (lista.size() > 9 ? musicaValida(lista[9]) : true) &&
+          (lista.size() > 10 ? musicaValida(lista[10]) : true) &&
+          (lista.size() > 11 ? musicaValida(lista[11]) : true);
       }
       function cultoValido() {
         let d = request.resource.data;
@@ -3592,7 +3604,7 @@ service cloud.firestore {
           d.culto in ['Domingo', 'Santa Ceia', 'Jovens', 'Família', 'Missões'] &&
           d.cultoCodigo in ['domingo', 'santa-ceia', 'jovens', 'familia', 'missoes'] &&
           d.musicas is list && d.musicas.size() >= 1 && d.musicas.size() <= 12 &&
-          musicasValidas(d.musicas, 0) &&
+          musicasValidas(d.musicas) &&
           d.dataCulto is string && d.dataCulto.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
           d.compartilhavel is bool &&
           d.createdAt is timestamp && d.updatedAt is timestamp;
