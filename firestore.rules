@@ -3690,7 +3690,7 @@ service cloud.firestore {
           data.metadata.get('source', '') == 'domingo_pronto' &&
           data.metadata.get('culto', '') in ['domingo', 'santa-ceia', 'jovens', 'familia', 'missoes'] &&
           data.metadata.get('faixa', '') in ['0', '1-3', '4-6', '7-9', '10-12'] &&
-          data.metadata.get('recurso', '') in ['clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal', 'imagem'];
+          data.metadata.get('recurso', '') in ['clonar', 'cifra_tom', 'escala_confirmacoes', 'limite_semanal', 'imagem', 'acervo', 'performance', 'ensaio', 'biblioteca', 'kit_pastor'];
 
         return isPublicIdentity && (
           isLandingView ||
