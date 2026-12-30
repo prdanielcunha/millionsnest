@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://www.millionsnest.com/</loc>
-  </url>
-  <url>
-    <loc>https://www.millionsnest.com/musicscale</loc>
-  </url>
-  <url>
-    <loc>https://www.millionsnest.com/musicscale/domingo-pronto</loc>
-  </url>
-  <url>
-    <loc>https://www.millionsnest.com/termos-de-uso</loc>
-  </url>
-  <url>
-    <loc>https://www.millionsnest.com/politica-de-privacidade</loc>
-  </url>
+  <url><loc>https://www.millionsnest.com/</loc></url>
+  <url><loc>https://www.millionsnest.com/musicscale</loc></url>
+  <url><loc>https://www.millionsnest.com/musicscale/domingo-pronto</loc></url>
+  <url><loc>https://www.millionsnest.com/musicscale/guias</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://www.millionsnest.com/musicscale/guias/modelo-de-escala-de-louvor</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://www.millionsnest.com/musicscale/guias/como-montar-escala-de-louvor</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://www.millionsnest.com/musicscale/guias/repertorio-para-santa-ceia</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://www.millionsnest.com/musicscale/guias/como-escolher-musicas-pelo-tema-da-pregacao</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://www.millionsnest.com/musicscale/guias/como-escolher-o-tom-das-musicas-do-culto</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://www.millionsnest.com/termos-de-uso</loc></url>
+  <url><loc>https://www.millionsnest.com/politica-de-privacidade</loc></url>
 </urlset>
