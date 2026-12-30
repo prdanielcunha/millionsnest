@@ -88,6 +88,20 @@ footer{border-top:1px solid var(--line);padding:34px 0 46px;color:var(--soft);fo
 footer a{color:var(--muted)}
 .foot-in{display:flex;gap:16px 34px;flex-wrap:wrap;align-items:center}
 .foot-in nav{display:flex;gap:20px;flex-wrap:wrap}
+/* Card rotativo no meio do artigo: um por vez, mesmo tamanho entre variantes */
+.promo{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px 14px;align-items:center;background:linear-gradient(120deg,rgba(232,121,249,.14),rgba(56,189,248,.10) 55%,rgba(34,211,238,.08));border:1px solid rgba(148,197,230,.32);border-radius:16px;padding:14px 16px;margin:28px 0;text-decoration:none;color:var(--ink);min-height:167px}
+.promo:hover{border-color:rgba(125,211,252,.6);color:var(--ink)}
+.promo img{width:44px;height:44px;object-fit:contain}
+.promo .marca{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#7dd3fc;margin:0 0 3px}
+.promo .chamada{display:block;font-size:16.5px;font-weight:750;line-height:1.32;color:#fff}
+.promo .apoio{display:block;font-size:13.5px;line-height:1.45;color:var(--muted);margin-top:3px}
+.promo .botao{grid-column:2;justify-self:start;margin-top:4px;background:var(--grad);color:#08131c;font-size:13.5px;font-weight:800;padding:9px 14px;border-radius:999px;white-space:nowrap}
+/* min-height por faixa: altura da variante mais alta em cada largura (medido a 360-800px) */
+@media(max-width:700px){.promo{min-height:187px}}
+@media(max-width:600px){.promo{min-height:208px}}
+@media(max-width:500px){.promo{min-height:228px}}
+@media(max-width:400px){.promo{min-height:247px}}
+@media(max-width:380px){.promo{min-height:288px}}
 @media(max-width:900px){
   .layout{grid-template-columns:minmax(0,1fr);gap:8px}
   aside.toc{position:static;order:-1;margin-top:10px}
@@ -97,7 +111,7 @@ footer a{color:var(--muted)}
 }
 @media print{
   body{background:#fff;color:#111;font-size:12pt}
-  header.top,aside.toc,.btnrow,.cta-box,footer,.breadcrumb,.skip{display:none!important}
+  header.top,aside.toc,.btnrow,.cta-box,.promo,footer,.breadcrumb,.skip{display:none!important}
   .layout{display:block}
   article p,article li,strong,h1,article h2,article h3{color:#111}
   .answer,.tool,.author,.faq details{background:#fff;border-color:#bbb}

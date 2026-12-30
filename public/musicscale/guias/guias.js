@@ -97,3 +97,113 @@
     setTimeout(function () { ev.target.textContent = "Copiar texto para WhatsApp"; }, 2200);
   });
 })();
+
+// Card rotativo no meio do artigo: revezamento determinístico por dia e visita.
+// Quem volta outro dia (ou numa nova visita) vê outra chamada da dor daquele guia;
+// nada troca enquanto a pessoa está lendo. Sem JS, vale a variante padrão do HTML.
+(function () {
+  var CARDS = {
+  "1": {
+    "marca": "MusicScale · Biblioteca Viva",
+    "chamada": "Uma biblioteca de louvor que nunca para de crescer.",
+    "apoio": "Mais de 200 músicas para começar, e o repertório da sua igreja crescendo culto após culto, com cifra e tom guardados.",
+    "botao": "Conhecer a Biblioteca Viva",
+    "href": "https://www.millionsnest.com/musicscale"
+  },
+  "2": {
+    "marca": "MusicScale · Cifra e tom",
+    "chamada": "Mudou o tom? A cifra muda junto, na hora.",
+    "apoio": "Transponha a música enquanto ensaia ou toca, sem reescrever acorde por acorde. Teste 7 dias grátis.",
+    "botao": "Testar por 7 dias",
+    "href": "https://www.millionsnest.com/musicscale"
+  },
+  "3": {
+    "marca": "MusicScale · Ferramentas do músico",
+    "chamada": "Afinador, metrônomo e pads no mesmo app da escala.",
+    "apoio": "Tudo que o músico abre no ensaio, sem trocar de aplicativo. Teste 7 dias grátis, sem cartão.",
+    "botao": "Conhecer",
+    "href": "https://www.millionsnest.com/musicscale"
+  },
+  "4": {
+    "marca": "MusicScale · Escala da equipe",
+    "chamada": "E se a equipe confirmasse presença sem você cobrar no grupo?",
+    "apoio": "Escala, confirmação e repertório num lugar só. Teste 7 dias grátis, sem cartão.",
+    "botao": "Conhecer",
+    "href": "https://www.millionsnest.com/musicscale"
+  },
+  "5": {
+    "marca": "MusicScale · Direção ao vivo",
+    "chamada": "A equipe inteira na mesma música, no mesmo tom, ao vivo.",
+    "apoio": "Direção ao vivo para ninguém se perder na transição entre uma música e outra.",
+    "botao": "Ver como funciona",
+    "href": "https://www.millionsnest.com/musicscale"
+  },
+  "6": {
+    "marca": "MusicScale · Assistente",
+    "chamada": "Monte a escala conversando, sem preencher planilha.",
+    "apoio": "O assistente cria a escala com você, com prévia e confirmação antes de gravar.",
+    "botao": "Conhecer",
+    "href": "https://www.millionsnest.com/musicscale"
+  },
+  "7": {
+    "marca": "Domingo Pronto · Grátis",
+    "chamada": "Monte a ordem deste culto em minutos e envie para a equipe.",
+    "apoio": "Sem cadastro para montar. Para guardar, salve grátis com Google ou e-mail.",
+    "botao": "Montar grátis",
+    "href": "https://www.millionsnest.com/musicscale/domingo-pronto"
+  },
+  "ordem": {
+    "marca": "Domingo Pronto · Grátis",
+    "chamada": "E se essa ordem se montasse sozinha?",
+    "apoio": "Cole as músicas no Domingo Pronto e receba a sequência do culto pronta para enviar à equipe. Grátis, sem cadastro para montar.",
+    "botao": "Montar meu culto grátis",
+    "href": "https://www.millionsnest.com/musicscale/domingo-pronto"
+  },
+  "repertorio": {
+    "marca": "MusicScale · Repertório da igreja",
+    "chamada": "E se cada música já guardasse o tom de cada ministro?",
+    "apoio": "No MusicScale, o repertório da igreja fica com cifra, tom e histórico num lugar só — sem depender da memória de ninguém. Teste 7 dias, sem cartão.",
+    "botao": "Testar o MusicScale por 7 dias",
+    "href": "https://www.millionsnest.com/musicscale"
+  },
+  "ensaio": {
+    "marca": "MusicScale · Ensaio da equipe",
+    "chamada": "O ensaio começa antes de a equipe chegar.",
+    "apoio": "No MusicScale, escala, repertório com cifra e tom e confirmação de presença chegam à equipe num lugar só — sem depender de print no grupo. Teste 7 dias, sem cartão.",
+    "botao": "Testar o MusicScale por 7 dias",
+    "href": "https://www.millionsnest.com/musicscale"
+  },
+  "domingo": {
+    "marca": "Domingo Pronto · Grátis",
+    "chamada": "Já escolheu as músicas de domingo?",
+    "apoio": "Cole a lista no Domingo Pronto e receba a ordem do culto pronta para enviar à equipe pelo WhatsApp. Grátis, sem cadastro para montar.",
+    "botao": "Montar meu culto grátis",
+    "href": "https://www.millionsnest.com/musicscale/domingo-pronto"
+  },
+  "mensagens": {
+    "marca": "MusicScale · Escala da equipe",
+    "chamada": "E se a equipe confirmasse sem você cobrar?",
+    "apoio": "No MusicScale, cada pessoa confirma presença na própria escala — e você enxerga quem falta responder sem caçar no grupo. Teste 7 dias, sem cartão.",
+    "botao": "Testar o MusicScale por 7 dias",
+    "href": "https://www.millionsnest.com/musicscale"
+  }
+};
+  document.querySelectorAll("[data-promo]").forEach(function (promo) {
+    var variantes = promo.getAttribute("data-promo").split(",").filter(function (v) { return CARDS[v]; });
+    if (variantes.length < 2) return;
+    var agora = new Date();
+    var dia = Math.floor(Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate()) / 86400000);
+    var visitas = 0;
+    try {
+      var chave = "guias-promo:" + location.pathname;
+      visitas = parseInt(localStorage.getItem(chave) || "0", 10) || 0;
+      localStorage.setItem(chave, String(visitas + 1));
+    } catch (e) { /* sem armazenamento, gira só pelo dia */ }
+    var card = CARDS[variantes[(dia + visitas) % variantes.length]];
+    promo.href = card.href;
+    promo.querySelector("[data-promo-marca]").textContent = card.marca;
+    promo.querySelector("[data-promo-chamada]").textContent = card.chamada;
+    promo.querySelector("[data-promo-apoio]").textContent = card.apoio;
+    promo.querySelector("[data-promo-botao]").textContent = card.botao;
+  });
+})();
