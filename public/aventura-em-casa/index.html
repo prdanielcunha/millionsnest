@@ -22,7 +22,7 @@ h1,h2,.serif{font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-
 .urgency{background:var(--coral);color:#fff;text-align:center;padding:11px 16px;font-size:14px;font-weight:700}
 .urgency .cd{font-variant-numeric:tabular-nums;background:rgba(0,0,0,.18);border-radius:8px;padding:2px 8px;margin-left:6px;white-space:nowrap}
 /* hero */
-.hero{padding:34px 20px 8px;text-align:center}
+.hero{padding:34px 20px 30px;text-align:center}
 .brand{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;letter-spacing:.14em;font-size:13px;text-transform:uppercase;color:var(--teal)}
 .brand .star{width:30px;height:30px;border-radius:9px;background:var(--teal);color:var(--gold);display:grid;place-items:center;font-size:17px}
 .hero h1{font-size:38px;line-height:1.08;margin:20px 0 14px}
@@ -64,6 +64,8 @@ section{padding-top:52px;padding-bottom:6px}
 .item .n{flex:0 0 44px;height:44px;border-radius:14px;background:var(--teal);color:var(--gold);display:grid;place-items:center;font-family:Georgia,serif;font-size:20px;font-weight:700}
 .item h3{font-size:17.5px;margin-bottom:4px}
 .item p{font-size:15px;color:var(--ink2)}
+.item.bonus{border:1.5px dashed var(--gold)}
+.item.bonus .n{background:var(--gold);color:var(--ink)}
 /* steps */
 .steps{display:grid;gap:14px}
 .step{border-top:1px solid var(--line);padding:20px 2px 4px;display:flex;gap:18px}
@@ -101,8 +103,8 @@ details p{color:var(--ink2);font-size:15px;margin-top:10px}
 footer{padding:52px 0 110px;text-align:center;color:var(--ink2);font-size:13.5px}
 footer a{color:var(--teal);font-weight:700}
 /* sticky bar */
-.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(251,243,226,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px 20px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:16px;transform:translateY(110%);transition:transform .3s;z-index:9}
-.bar.show{transform:none}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(251,243,226,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px 20px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:16px;transform:translateY(110%);visibility:hidden;transition:transform .3s,visibility 0s .3s;z-index:9}
+.bar.show{transform:none;visibility:visible;transition:transform .3s}
 .bar .p{font-family:Georgia,serif;font-size:24px;line-height:1}
 .bar .p s{font-size:15px;color:var(--ink2)}
 .bar a{flex:1;background:var(--coral);color:#fff;text-decoration:none;text-align:center;font-weight:800;padding:14px;border-radius:14px;font-size:16px}
@@ -162,6 +164,7 @@ footer a{color:var(--teal);font-weight:700}
     <div class="item"><div class="n">20</div><div><h3>Atividades fora do celular</h3><p>Com idade, tempo e materiais indicados.</p></div></div>
     <div class="item"><div class="n">★</div><div><h3>App dos pais + Guia em PDF</h3><p>Você conduz. Ele só imprime as folhas da missão.</p></div></div>
     <div class="item"><div class="n">22</div><div><h3>Passaporte de carimbos</h3><p>Cada missão vira um carimbo para colecionar.</p></div></div>
+    <div class="item bonus"><div class="n">14</div><div><h3>Bônus de janeiro: férias sem tela</h3><p>Sequência dia a dia por 14 dias, com falas prontas e checklist.</p></div></div>
   </div>
 </section>
 
@@ -260,10 +263,11 @@ function tick(){
 }
 tick();setInterval(tick,1000);
 // sticky bar after hero, hide over offer
-const bar=document.getElementById('bar'),offer=document.getElementById('oferta');
+const bar=document.getElementById('bar'),offer=document.getElementById('oferta'),heroCta=document.querySelector('.hero .cta');
 addEventListener('scroll',()=>{
   const y=scrollY,offerTop=offer.offsetTop-600,offerBottom=offer.offsetTop+offer.offsetHeight;
-  bar.classList.toggle('show',y>700&&!(y>offerTop&&y<offerBottom));
+  const heroEnd=heroCta.getBoundingClientRect().bottom+y+24;
+  bar.classList.toggle('show',y>heroEnd&&!(y>offerTop&&y<offerBottom));
 },{passive:true});
 </script>
 </body>
