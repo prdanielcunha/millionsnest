@@ -228,7 +228,7 @@ export function MusicScaleLanding() {
       </header>
 
       {/* Hero Section — editorial layout, no autoplay or heavy screenshot */}
-      <section className="relative isolate overflow-hidden px-5 pb-12 pt-28 sm:px-8 lg:pb-20 lg:pt-36" aria-labelledby="music-hero-title">
+      <section data-testid="musicscale-conversion-hero" className="relative isolate overflow-hidden px-5 pb-12 pt-28 sm:px-8 lg:pb-20 lg:pt-36" aria-labelledby="music-hero-title">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_78%_25%,rgba(43,133,235,.16),transparent_48%),radial-gradient(ellipse_at_20%_0%,rgba(104,54,255,.08),transparent_42%)]" />
         <div className="mx-auto grid max-w-[1240px] items-center gap-9 lg:grid-cols-[.94fr_1.06fr] lg:gap-12">
           <div className="min-w-0">

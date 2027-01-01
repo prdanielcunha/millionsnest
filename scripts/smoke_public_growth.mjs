@@ -40,10 +40,12 @@ for (const profile of profiles) {
     await go('/musicscale');
     const heading = page.locator('#music-hero-title');
     await visible(heading);
-    const isConversion = /Sua equipe pronta/.test(await heading.innerText());
+    const headingText = await heading.innerText();
+    const hasConversionMarker = await page.getByTestId('musicscale-conversion-hero').count() > 0;
+    const isConversion = hasConversionMarker || /Sábado, ensaio marcado/.test(headingText);
     if(requireConversion) assert.ok(isConversion, 'The approved conversion landing must be live');
-    else assert.match(await heading.innerText(), /Sua equipe pronta|Organize seu louvor/);
-    const hero=page.getByRole('button',{name:'Começar meus 7 dias grátis',exact:true}).first();
+    else assert.match(headingText, /Sábado, ensaio marcado|Organize seu louvor/);
+    const hero=page.getByRole('button',{name:'Testar por 7 dias, sem cartão',exact:true}).first();
     await visible(hero);
     await checkWidth(); await shot('landing');
     if(verifyDomingoPronto) {
