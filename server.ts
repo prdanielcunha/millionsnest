@@ -65,6 +65,12 @@ import {
   toPublicHomeAnalyticsDocument,
 } from './src/server/services/PublicHomeAnalyticsService.js';
 import { summarizeGrowthEvents, readMusicScaleTrialCounts, type GrowthAnalyticsEvent } from './src/server/services/GrowthFunnelService.js';
+import {
+  SALES_FUNNEL_INITIAL_SNAPSHOT,
+  salesFunnelConnectionStatus,
+  sanitizeSalesFunnelSnapshot,
+  withSalesFunnelCatalog,
+} from './src/server/services/SalesFunnelService.js';
 import { resolveNestAffiliateRetryAfterSeconds } from './src/server/services/NestAffiliateRetryAfterPolicy.js';
 import { ensureNestAffiliateMeliToken } from './src/server/services/NestAffiliateMeliTokenService.js';
 import {safeMeliLink,resolveMeliLanding,itemIdFromMeliUrl,officialMeliItem,catalogIdFromMeliUrl,officialMeliCatalog} from './src/server/services/NestAffiliateSmartLinkService.js';
@@ -2337,6 +2343,108 @@ async function startServer() {
     } catch (error) {
       console.error('[GrowthAnalytics] Failed to load admin funnel', error);
       return res.status(500).json({ error: 'Unable to load growth analytics' });
+    }
+  });
+
+  // Funil de vendas (Respostas Prontas + Aventura em Casa) — Painel CEO.
+  // Mesmo padrão de acesso das métricas existentes: token Firebase válido
+  // + papel global privilegiado conferido no servidor (users/{uid}).
+  // Dados agregados apenas; credencial Meta/Cakto nunca vai ao navegador.
+  const requireSalesFunnelAdmin = async (req: any, res: any) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return null;
+    }
+    let decodedToken;
+    try {
+      decodedToken = await admin.auth().verifyIdToken(authHeader.slice('Bearer '.length));
+    } catch {
+      res.status(401).json({ error: 'Invalid token' });
+      return null;
+    }
+    const dbInstance = getDb();
+    if (!dbInstance) {
+      res.status(503).json({ error: 'Database not initialized' });
+      return null;
+    }
+    const actorDoc = await dbInstance.collection('users').doc(decodedToken.uid).get();
+    if (!actorDoc.exists || !isGlobalPrivilegedRole(actorDoc.data()?.systemRole)) {
+      res.status(403).json({ error: 'Forbidden' });
+      return null;
+    }
+    return { uid: decodedToken.uid, dbInstance };
+  };
+
+  const readSalesFunnelSnapshot = async (dbInstance: any) => {
+    const doc = await dbInstance.collection('sales_funnel_snapshots').doc('latest').get();
+    const stored = doc.exists ? sanitizeSalesFunnelSnapshot(doc.data()?.snapshot) : null;
+    return {
+      snapshot: stored ?? withSalesFunnelCatalog(SALES_FUNNEL_INITIAL_SNAPSHOT),
+      source: stored ? 'snapshot' : 'initial-reading-2027-01-01',
+    };
+  };
+
+  app.get('/api/admin/analytics/sales-funnel', async (req: any, res) => {
+    try {
+      const actor = await requireSalesFunnelAdmin(req, res);
+      if (!actor) return;
+      const { snapshot, source } = await readSalesFunnelSnapshot(actor.dbInstance);
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ snapshot, source, connection: salesFunnelConnectionStatus() });
+    } catch (error) {
+      console.error('[SalesFunnel] Failed to load sales funnel', error);
+      return res.status(500).json({ error: 'Unable to load sales funnel' });
+    }
+  });
+
+  // Grava uma nova leitura agregada (ex.: relida pelo Muse no Meta/Cakto).
+  // Whitelist no serviço: nenhum dado pessoal de cliente é aceito.
+  app.post('/api/admin/analytics/sales-funnel/snapshot', express.json({ limit: '256kb' }), async (req: any, res) => {
+    try {
+      const actor = await requireSalesFunnelAdmin(req, res);
+      if (!actor) return;
+      const snapshot = sanitizeSalesFunnelSnapshot(req.body?.snapshot);
+      if (!snapshot) {
+        return res.status(400).json({ error: 'Invalid sales funnel snapshot' });
+      }
+      await actor.dbInstance.collection('sales_funnel_snapshots').doc('latest').set({
+        snapshot,
+        capturedAtIso: snapshot.capturedAtIso,
+        savedAt: admin.firestore.FieldValue.serverTimestamp(),
+        savedByUid: actor.uid,
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({ ok: true, snapshot, connection: salesFunnelConnectionStatus() });
+    } catch (error) {
+      console.error('[SalesFunnel] Failed to save sales funnel snapshot', error);
+      return res.status(500).json({ error: 'Unable to save sales funnel snapshot' });
+    }
+  });
+
+  // "Atualizar agora": sem credencial Meta/Cakto no servidor, responde o
+  // estado honesto com os nomes que faltam e mantém a última leitura.
+  app.post('/api/admin/analytics/sales-funnel/refresh', async (req: any, res) => {
+    try {
+      const actor = await requireSalesFunnelAdmin(req, res);
+      if (!actor) return;
+      const connection = salesFunnelConnectionStatus();
+      const { snapshot, source } = await readSalesFunnelSnapshot(actor.dbInstance);
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.json({
+        refreshed: false,
+        status: connection.status,
+        missing: connection.missing,
+        detail: connection.live
+          ? 'Credenciais presentes no servidor; a leitura ao vivo ainda precisa ser validada antes de substituir o snapshot.'
+          : 'Aguardando conexão Meta/Cakto no servidor: configure as variáveis listadas para liberar a leitura ao vivo.',
+        snapshot,
+        source,
+        connection,
+      });
+    } catch (error) {
+      console.error('[SalesFunnel] Failed to refresh sales funnel', error);
+      return res.status(500).json({ error: 'Unable to refresh sales funnel' });
     }
   });
 
