@@ -60,6 +60,7 @@ section{padding-top:52px;padding-bottom:6px}
 /* carousel */
 .carousel{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 20px 18px;margin:0 -20px;scrollbar-width:none}
 .carousel::-webkit-scrollbar{display:none}
+.carousel{touch-action:pan-x pan-y;overscroll-behavior-x:contain}
 .slide{flex:0 0 82%;scroll-snap-align:center;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:0 16px 32px -20px rgba(12,58,65,.35)}
 .slide img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--paper2)}
 .slide .tx{padding:16px 18px 18px}
@@ -258,8 +259,16 @@ const dotEls=[...dots.children];
 function current(){let best=0,bd=1e9;slides.forEach((s,i)=>{const d=Math.abs(s.offsetLeft-car.scrollLeft-20);if(d<bd){bd=d;best=i}});return best}
 function paint(){const c=current();dotEls.forEach((d,i)=>d.classList.toggle('on',i===c))}
 car.addEventListener('scroll',()=>requestAnimationFrame(paint),{passive:true});paint();
-let paused=false;['touchstart','pointerdown'].forEach(ev=>car.addEventListener(ev,()=>paused=true,{passive:true}));
-setInterval(()=>{if(paused||document.hidden)return;const n=(current()+1)%slides.length;car.scrollTo({left:slides[n].offsetLeft-20,behavior:'smooth'})},4200);
+let paused=false,resumeTimer=null,inView=false;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function userPause(){paused=true;clearTimeout(resumeTimer);resumeTimer=setTimeout(()=>paused=false,6000)}
+['touchstart','pointerdown','wheel'].forEach(ev=>car.addEventListener(ev,userPause,{passive:true}));
+if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+car.addEventListener('mouseenter',()=>{paused=true;clearTimeout(resumeTimer)});
+car.addEventListener('mouseleave',()=>{clearTimeout(resumeTimer);resumeTimer=setTimeout(()=>paused=false,2500)});
+}
+new IntersectionObserver(es=>inView=es[0].isIntersecting,{threshold:.25}).observe(car);
+setInterval(()=>{if(reduced||paused||!inView||document.hidden)return;const n=(current()+1)%slides.length;car.scrollTo({left:slides[n].offsetLeft-20,behavior:'smooth'})},4000);
 // sticky bar after hero, hide over offer
 const bar=document.getElementById('bar'),offer=document.getElementById('oferta');
 addEventListener('scroll',()=>{
