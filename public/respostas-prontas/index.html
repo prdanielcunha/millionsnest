@@ -515,7 +515,7 @@ footer .links{display:flex;gap:22px;flex-wrap:wrap}
       bar = document.getElementById("carBar"),
       viewport = document.getElementById("carViewport"),
       idx = 0, timer = null, resumeTimer = null, paused = false,
-      DELAY = 4600;
+      DELAY = 4000;
   for(var i=0;i<slides;i++){
     var d = document.createElement("button");
     d.className = "dot"; d.type = "button";
@@ -548,12 +548,14 @@ footer .links{display:flex;gap:22px;flex-wrap:wrap}
   function userPause(){
     paused = true; stop(); restartBar();
     clearTimeout(resumeTimer);
-    resumeTimer = setTimeout(function(){ paused = false; play(); }, 9000);
+    resumeTimer = setTimeout(function(){ paused = false; play(); }, 6000);
   }
   document.getElementById("carPrev").addEventListener("click", function(){ go(idx-1); userPause(); });
   document.getElementById("carNext").addEventListener("click", function(){ go(idx+1); userPause(); });
-  viewport.addEventListener("mouseenter", function(){ paused = true; stop(); restartBar(); });
-  viewport.addEventListener("mouseleave", function(){ paused = false; play(); });
+  if(window.matchMedia("(hover: hover) and (pointer: fine)").matches){
+    viewport.addEventListener("mouseenter", function(){ paused = true; stop(); restartBar(); });
+    viewport.addEventListener("mouseleave", function(){ paused = false; play(); });
+  }
   viewport.addEventListener("focusin", function(){ paused = true; stop(); restartBar(); });
   viewport.addEventListener("focusout", function(){ paused = false; play(); });
   viewport.addEventListener("keydown", function(e){
@@ -569,11 +571,16 @@ footer .links{display:flex;gap:22px;flex-wrap:wrap}
     startX = startY = null;
   });
   viewport.addEventListener("touchstart", function(){ userPause(); }, {passive:true});
+  var carInView = false;
   if("IntersectionObserver" in window){
     new IntersectionObserver(function(es){
-      if(es[0].isIntersecting){ if(!paused) play(); } else stop();
+      carInView = es[0].isIntersecting;
+      if(carInView){ if(!paused) play(); } else stop();
     },{threshold:.25}).observe(viewport);
-  } else play();
+  } else { carInView = true; play(); }
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden) stop(); else if(carInView && !paused) play();
+  });
   go(0);
 })();
 </script>
