@@ -60,6 +60,70 @@ const FAQItem = ({ question, answer }: { question: string, answer: string }) => 
   );
 };
 
+
+// Domingo Pronto em destaque (frente orgânica 01/01/2027): amostra gratuita com
+// lacuna clara para o pago, mecanismo nomeado e plano B do líder.
+const DomingoProntoLacuna = ({ lang }: { lang: string }) => {
+  const c = lang === "en" ? {
+    eyebrow: "Free sample", title: "Sunday ready in 1 minute. No sign-up to build it.",
+    steps: [["Paste the songs","The list already sitting in your WhatsApp group works."],["Order the moments","Opening, worship, communion, response and closing, in the right order."],["Send it to the team","By link or image, nobody installs anything. Save it free with your email."]],
+    free: "Domingo Pronto (free)", paid: "MusicScale",
+    rows: [["Service order","1 service a week, up to 6 songs","Unlimited services and songs"],["Sharing","Link and image, unlimited","Full schedule for each person"],["History","Last 8 services","Full repertoire and history"],["Chords and key","Does not transpose","Chords follow the key change"],["Confirmation","Does not confirm","See who confirmed, on the schedule"],["Stage","—","Live direction, metronome, tuner and pads"]],
+    planbTitle: "The leader's plan B",
+    planb: "Musician missing? The schedule shows who confirmed and who can cover. Key changed at 8:40? The chords transpose and the whole team plays the same version.",
+    cta: "Build Sunday for free", note: "millionsnest.com/musicscale/domingo-pronto — build it without an account; save it free with email.",
+  } : lang === "es" ? {
+    eyebrow: "Muestra gratuita", title: "Domingo listo en 1 minuto. Sin registro para armarlo.",
+    steps: [["Pega las canciones","Sirve la lista que hoy está en el grupo de WhatsApp."],["Ordena los momentos","Apertura, adoración, Cena, respuesta y cierre, en el orden correcto."],["Envíalo al equipo","Por enlace o imagen, nadie instala nada. Guárdalo gratis con tu correo."]],
+    free: "Domingo Pronto (gratis)", paid: "MusicScale",
+    rows: [["Orden del culto","1 culto por semana, hasta 6 canciones","Cultos y canciones sin límite"],["Compartir","Enlace e imagen, sin límite","Escala completa para cada uno"],["Historial","Últimos 8 cultos","Repertorio e historial completos"],["Cifra y tono","No transpone","La cifra acompaña el tono"],["Confirmación","No confirma","Quién confirmó, en la escala"],["Escenario","—","Dirección en vivo, metrónomo, afinador y pads"]],
+    planbTitle: "El plan B del líder",
+    planb: "¿Faltó un músico? La escala muestra quién confirmó y quién puede cubrir. ¿Cambió el tono a las 8:40? La cifra transpone y todo el equipo toca la misma versión.",
+    cta: "Armar el domingo gratis", note: "millionsnest.com/musicscale/domingo-pronto — ármalo sin cuenta; guárdalo gratis con correo.",
+  } : {
+    eyebrow: "Amostra gratuita", title: "Domingo pronto em 1 minuto. Sem cadastro para montar.",
+    steps: [["Cole as músicas","A lista que hoje está no grupo do WhatsApp serve."],["Organize os momentos","Abertura, adoração, Ceia, resposta e encerramento, na ordem certa."],["Envie para a equipe","Por link ou imagem, sem ninguém instalar nada. Guarde grátis com seu e-mail."]],
+    free: "Domingo Pronto (grátis)", paid: "MusicScale",
+    rows: [["Ordem do culto","1 culto por semana, até 6 músicas","Cultos e músicas sem limite"],["Compartilhar","Link e imagem, sem limite","Escala completa para cada um"],["Histórico","Últimos 8 cultos","Repertório e histórico completos"],["Cifra e tom","Não transpõe","Cifra que acompanha o tom"],["Confirmação","Não confirma","Quem confirmou, na escala"],["Palco","—","Direção ao vivo, metrônomo, afinador e pads"]],
+    planbTitle: "Plano B do líder",
+    planb: "Músico faltou? A escala mostra quem confirmou e quem pode cobrir, sem caçar resposta no grupo. Tom mudou às 8h40? A cifra transpõe e a equipe inteira passa a tocar igual.",
+    cta: "Montar o domingo grátis", note: "millionsnest.com/musicscale/domingo-pronto — monte sem cadastro; guarde grátis com e-mail.",
+  };
+  return (
+    <section className="relative px-5 py-14 sm:px-8 md:py-20" aria-labelledby="domingo-pronto-title">
+      <div className="mx-auto max-w-[1240px]">
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-300">{c.eyebrow}</p>
+        <h2 id="domingo-pronto-title" className="mt-4 max-w-3xl text-3xl font-semibold leading-tight tracking-tight text-white md:text-5xl">{c.title}</h2>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {c.steps.map(([t,d],i)=>(
+            <div key={t} className="rounded-3xl border border-fuchsia-300/20 bg-gradient-to-b from-fuchsia-500/[0.07] to-cyan-400/[0.04] p-7">
+              <div className="text-xs font-bold tracking-widest text-fuchsia-300">0{i+1}</div>
+              <h3 className="mt-5 text-lg font-semibold text-white">{t}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#B9C4D3]">{d}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-8 overflow-x-auto rounded-3xl border border-white/10">
+          <table className="w-full min-w-[560px] text-left text-sm">
+            <thead><tr className="bg-white/[0.04] text-white"><th className="px-5 py-4 font-semibold"></th><th className="px-5 py-4 font-semibold">{c.free}</th><th className="px-5 py-4 font-semibold">{c.paid}</th></tr></thead>
+            <tbody>{c.rows.map(([a,b,d])=>(
+              <tr key={a} className="border-t border-white/[0.07]"><td className="px-5 py-3.5 font-medium text-white">{a}</td><td className="px-5 py-3.5 text-[#B9C4D3]">{b}</td><td className="px-5 py-3.5 text-[#B9C4D3]">{d}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <div className="mt-8 flex flex-col gap-5 rounded-3xl border border-cyan-300/20 bg-cyan-400/[0.05] p-7 md:flex-row md:items-center">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-lg font-semibold text-white">{c.planbTitle}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#B9C4D3]">{c.planb}</p>
+            <p className="mt-3 text-xs text-[#8FA3BC]">{c.note}</p>
+          </div>
+          <a href="/musicscale/domingo-pronto?utm_source=pagina-musicscale&utm_medium=amostra&utm_campaign=domingo_pronto_2027-01" className="inline-flex min-h-14 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 via-violet-600 to-cyan-500 px-6 py-3 text-base font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">{c.cta}<ArrowRight className="h-4 w-4" aria-hidden="true"/></a>
+        </div>
+      </div>
+    </section>
+  );
+};
+
 export function MusicScaleLanding() {
   const { t, i18n } = useTranslation(["musicscale", "common", "landing"]);
   const demoLang = (i18n.resolvedLanguage || i18n.language || 'pt').split('-')[0];
@@ -174,8 +238,8 @@ export function MusicScaleLanding() {
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[#B9C4D3] sm:text-lg">{t('musicscale:hero_subtitle')}</p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <button type="button" onClick={isSubscribed?handleLaunch:handleStartTrial} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#2475D1] px-5 py-3 text-base font-semibold text-white hover:bg-[#2067B9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{isSubscribed?t('musicscale:open_app'):t('musicscale:hero_cta_primary')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
-              <a href="/musicscale/domingo-pronto" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-fuchsia-300/35 bg-gradient-to-r from-fuchsia-500/[.14] via-indigo-500/[.14] to-cyan-400/[.14] px-5 py-3 text-base font-semibold text-white transition hover:border-cyan-300/60 hover:bg-cyan-400/[.12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">{t('musicscale:domingo_pronto_cta')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></a>
+              <a href="/musicscale/domingo-pronto?utm_source=pagina-musicscale&utm_medium=hero&utm_campaign=domingo_pronto_2027-01" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 via-violet-600 to-cyan-500 px-5 py-3 text-base font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">{t('musicscale:domingo_pronto_cta')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></a>
+              <button type="button" onClick={isSubscribed?handleLaunch:handleStartTrial} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-cyan-300/35 px-5 py-3 text-base font-semibold text-white hover:bg-cyan-400/[0.12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">{isSubscribed?t('musicscale:open_app'):t('musicscale:hero_cta_primary')}<ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
               <WhatsAppButton className="min-h-14" />
             </div>
             <p className="mt-3 text-sm text-[#B9C4D3]">{t('musicscale:editorial_trial')}</p>
@@ -201,6 +265,8 @@ export function MusicScaleLanding() {
 
 
       <SaturdayPain />
+
+      <DomingoProntoLacuna lang={demoLang} />
 
       <DeviceShowcase onStart={handleStartTrial} />
 
