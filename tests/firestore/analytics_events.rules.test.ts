@@ -64,7 +64,7 @@ test('anonymous MusicScale choose-plan CTA remains allowed', async () => {
   }));
 });
 
-test('anonymous Domingo Pronto events are allowed without song names', async () => {
+test('anonymous Domingo Escalado events are allowed without song names', async () => {
   const db = env.unauthenticatedContext().firestore();
   for (const [index, action] of [
     'domingo_pronto_view',
@@ -146,7 +146,7 @@ test('authenticated root analytics remains allowed only for self or none identit
   }));
 });
 
-test('anonymous Domingo Pronto locked-feature touch is allowed with resource only', async () => {
+test('anonymous Domingo Escalado locked-feature touch is allowed with resource only', async () => {
   const db = env.unauthenticatedContext().firestore();
   await assertSucceeds(setDoc(doc(db, 'analytics_events/public-domingo-pronto-locked'), {
     ...baseEvent,

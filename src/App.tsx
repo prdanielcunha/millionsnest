@@ -114,7 +114,7 @@ export default function App() {
                 <Route path="/admin/database" element={<EcosystemDataConsole />} />
                 <Route path="/ecosystem/data-console" element={<EcosystemDataConsole />} />
                 <Route path="/musicscale" element={<MusicScaleLanding />} />
-                <Route path="/musicscale/domingo-pronto" element={<DomingoPronto />} />
+                <Route path="/musicscale/domingo-escalado" element={<DomingoPronto />} />
                 <Route path="/termos-de-uso" element={<Terms />} />
                 <Route path="/terms" element={<Terms />} />
                 <Route path="/politica-de-privacidade" element={<Privacy />} />

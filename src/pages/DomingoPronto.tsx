@@ -690,6 +690,18 @@ export function DomingoPronto() {
     return montarLinkCompartilhavel(window.location.origin, culto, musicas, dataCulto);
   }, [culto, musicas, cultoSalvoId, dataCulto]);
 
+  // Pixel MillionsNest da página (produto/mercado/página identificados).
+  useEffect(() => {
+    if (document.querySelector('script[data-product="domingo-escalado"]')) return;
+    const script = document.createElement('script');
+    script.src = '/mn-pixel.js';
+    script.defer = true;
+    script.dataset.product = 'domingo-escalado';
+    script.dataset.market = 'br';
+    script.dataset.page = 'amostra';
+    document.head.appendChild(script);
+  }, []);
+
   useEffect(() => {
     registrar('domingo_pronto_view', estadoDoLink?.culto ?? 'Santa Ceia', estadoDoLink?.musicas.length ?? 0);
     // Somente na abertura da página.
@@ -699,12 +711,12 @@ export function DomingoPronto() {
   useEffect(() => {
     const tituloAnterior = document.title;
     const langAnterior = document.documentElement.lang;
-    document.title = 'Domingo Pronto — monte o louvor do culto grátis | MusicScale';
+    document.title = 'Domingo Escalado — monte o louvor do culto grátis | MusicScale';
     document.documentElement.lang = 'pt-BR';
 
     const descricao =
       'Ferramenta gratuita do MusicScale: cole as músicas, organize a ordem e os momentos do culto e compartilhe com a equipe pelo WhatsApp. Sem cadastro.';
-    const canonical = 'https://www.millionsnest.com/musicscale/domingo-pronto';
+    const canonical = 'https://www.millionsnest.com/musicscale/domingo-escalado';
     const alterados: Array<{ elemento: Element; atributo: string; anterior: string | null }> = [];
     const definirMeta = (seletor: string, atributo: string, valor: string) => {
       const elemento = document.head.querySelector(seletor);
@@ -713,9 +725,9 @@ export function DomingoPronto() {
       elemento.setAttribute(atributo, valor);
     };
     definirMeta('meta[name="description"]', 'content', descricao);
-    definirMeta('meta[property="og:title"]', 'content', 'Domingo Pronto — seu culto pronto em 1 minuto');
+    definirMeta('meta[property="og:title"]', 'content', 'Domingo Escalado — seu culto pronto em 1 minuto');
     definirMeta('meta[property="og:description"]', 'content', descricao);
-    definirMeta('meta[name="twitter:title"]', 'content', 'Domingo Pronto — seu culto pronto em 1 minuto');
+    definirMeta('meta[name="twitter:title"]', 'content', 'Domingo Escalado — seu culto pronto em 1 minuto');
     definirMeta('meta[name="twitter:description"]', 'content', descricao);
 
     let linkCanonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
@@ -886,7 +898,7 @@ export function DomingoPronto() {
     }
     try {
       await navigator.share({
-        title: `Culto de ${culto} — Domingo Pronto`,
+        title: `Culto de ${culto} — Domingo Escalado`,
         text: mensagemEquipe(culto, linkCompartilhavel, dataCulto),
         url: linkCompartilhavel,
       });
@@ -902,7 +914,7 @@ export function DomingoPronto() {
   ) => {
     try {
       const blob = await gerarImagemCulto(alvo);
-      const arquivo = new File([blob], 'domingo-pronto-culto.png', { type: 'image/png' });
+      const arquivo = new File([blob], 'domingo-escalado-culto.png', { type: 'image/png' });
       const texto = mensagemEquipe(alvo.culto, alvo.link, alvo.dataCulto);
       registrar('domingo_pronto_image_shared', alvo.culto, alvo.musicas.length, 'imagem');
       setCompartilhado(true);
@@ -914,7 +926,7 @@ export function DomingoPronto() {
       const url = URL.createObjectURL(blob);
       const baixar = document.createElement('a');
       baixar.href = url;
-      baixar.download = 'domingo-pronto-culto.png';
+      baixar.download = 'domingo-escalado-culto.png';
       baixar.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       await copiarTexto(texto);
@@ -1020,7 +1032,7 @@ export function DomingoPronto() {
       registrar('domingo_pronto_culto_saved', culto, musicas.length);
       setVista('meus-cultos');
       await carregarMeusCultos(usuario.uid);
-      mostrarAviso('Culto salvo na sua área gratuita do Domingo Pronto.', 'geral');
+      mostrarAviso('Culto salvo na sua área gratuita do Domingo Escalado.', 'geral');
     } catch {
       setErroEntrada('Não consegui salvar agora. Confira sua conexão e tente de novo.');
       mostrarAviso('Não consegui salvar agora. Confira sua conexão e tente de novo.', 'resultado');
@@ -1194,7 +1206,7 @@ export function DomingoPronto() {
     concluirLinkEmail(emailSalvo, window.location.href)
       .then(async (usuario) => {
         setUsuarioMockQa(sessaoMock());
-        window.history.replaceState(null, '', '/musicscale/domingo-pronto');
+        window.history.replaceState(null, '', '/musicscale/domingo-escalado');
         registrar('domingo_pronto_signup_completed', culto, musicas.length);
         const pendente = lerPendente();
         if (pendente) {
@@ -1263,12 +1275,12 @@ export function DomingoPronto() {
         </header>
 
         <main>
-          <section className="pt-12 sm:pt-16" aria-labelledby="domingo-pronto-titulo">
+          <section className="pt-12 sm:pt-16" aria-labelledby="domingo-escalado-titulo">
             <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-cyan-300">
               Ferramenta gratuita · monte sem cadastro
             </p>
             <h1
-              id="domingo-pronto-titulo"
+              id="domingo-escalado-titulo"
               className="mt-4 max-w-[760px] text-balance text-[clamp(2.35rem,6vw,3.7rem)] font-extrabold leading-[1.04] tracking-[-.045em]"
             >
               Seu domingo,
@@ -1282,6 +1294,9 @@ export function DomingoPronto() {
             </h1>
             <p className="mt-4 max-w-[560px] text-[15px] leading-relaxed text-[#A7B4CC] sm:text-base">
               Cole as músicas que você já escolheu e receba a ordem do culto pronta para enviar à equipe.
+            </p>
+            <p className="mt-3 text-[13px] text-[#7E8CA6]">
+              O Domingo Pronto agora é Domingo Escalado: mesma ferramenta gratuita do MusicScale, nome novo.
             </p>
             {(estadoDoLink || visitanteSalvo) && (
               <p className="mt-5 inline-flex max-w-full items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-400/[.07] px-4 py-2 text-sm text-cyan-100">
@@ -1682,7 +1697,7 @@ export function DomingoPronto() {
                       Guarde este culto para a próxima semana
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-[#B9C4D3]">
-                      Salve grátis com seu e-mail, aqui no Domingo Pronto. Sem cartão, sem senha
+                      Salve grátis com seu e-mail, aqui no Domingo Escalado. Sem cartão, sem senha
                       nova e sem mexer na escala ou no repertório da sua igreja no app.
                     </p>
                     <button
@@ -1770,7 +1785,7 @@ export function DomingoPronto() {
               <p className="mt-3 text-sm leading-relaxed text-[#A7B4CC]">
                 Cadastre-se aqui mesmo, sem sair desta página: enviamos um link de entrada
                 para o seu e-mail e você continua aqui. Por baixo é a sua conta MillionsNest,
-                começando pelo Domingo Pronto gratuito — a mesma conta vale depois no painel e
+                começando pelo Domingo Escalado gratuito — a mesma conta vale depois no painel e
                 nos produtos que você assinar. Sem senha nova, sem pagamento e sem mexer na
                 escala ou no repertório da sua igreja no app. Seu culto atual é salvo
                 automaticamente ao entrar.
@@ -1872,7 +1887,7 @@ export function DomingoPronto() {
               </button>
               <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-xs leading-relaxed text-[#8FA1BD]">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Seus cultos ficam na sua área do Domingo Pronto. Só você edita; quem recebe o
+                Seus cultos ficam na sua área do Domingo Escalado. Só você edita; quem recebe o
                 link só vê a ordem das músicas.
               </p>
             </section>
@@ -2105,13 +2120,13 @@ export function DomingoPronto() {
               <p className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#8FA1BD]">
                 <span className="font-semibold text-[#B9C4D3]">Sua conta MillionsNest</span>
                 <span aria-hidden="true">·</span>
-                <span>Domingo Pronto ativo, grátis</span>
+                <span>Domingo Escalado ativo, grátis</span>
               </p>
 
               <div className="mt-8 rounded-[22px] border border-sky-200/[.12] bg-white/[.035] p-5 backdrop-blur">
                 <h3 className="text-[15px] font-bold">Sua igreja, se quiser contar</h3>
                 <p className="mt-1 text-sm leading-relaxed text-[#A7B4CC]">
-                  Opcional. Ajuda a gente a entender quem o Domingo Pronto está servindo.
+                  Opcional. Ajuda a gente a entender quem o Domingo Escalado está servindo.
                 </p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div>
@@ -2160,7 +2175,7 @@ export function DomingoPronto() {
           <footer className="mt-14 flex flex-col items-center gap-3 border-t border-sky-200/[.1] pt-7 text-center">
             <img src="/brand/musicscale/v1/mark-192.png" alt="" className="h-9 w-9 object-contain" />
             <p className="text-sm text-[#A7B4CC]">
-              Domingo Pronto é uma ferramenta gratuita do{' '}
+              Domingo Escalado é uma ferramenta gratuita do{' '}
               <Link to="/musicscale" className={`font-semibold text-cyan-200 hover:text-white ${FOCO} rounded`}>
                 MusicScale
               </Link>

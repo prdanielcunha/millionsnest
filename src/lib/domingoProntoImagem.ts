@@ -172,7 +172,7 @@ export async function gerarImagemCulto(params: {
 
   ctx.fillStyle = '#22D3EE';
   ctx.font = '800 22px system-ui, -apple-system, "Segoe UI", sans-serif';
-  ctx.fillText('DOMINGO PRONTO · ORDEM DO LOUVOR', esquerda, 278);
+  ctx.fillText('DOMINGO ESCALADO · ORDEM DO LOUVOR', esquerda, 278);
 
   const frase = fraseDataCulto(params.culto, params.dataCulto);
   ctx.font = '800 52px system-ui, -apple-system, "Segoe UI", sans-serif';

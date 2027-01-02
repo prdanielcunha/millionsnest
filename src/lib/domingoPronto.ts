@@ -1,4 +1,4 @@
-// Domingo Pronto — lógica pura da ferramenta gratuita pública.
+// Domingo Escalado — lógica pura da ferramenta gratuita pública.
 // Zero backend: o estado compartilhável viaja codificado na própria URL.
 
 export const CULTOS = ['Domingo', 'Santa Ceia', 'Jovens', 'Família', 'Missões'] as const;
@@ -264,7 +264,7 @@ export function decodificarEstado(
 }
 
 export function montarLinkCompartilhavel(origem: string, culto: Culto, musicas: MusicaDomingoPronto[], dataCulto?: string): string {
-  return `${origem}/musicscale/domingo-pronto?c=${codificarEstado(culto, musicas, dataCulto)}`;
+  return `${origem}/musicscale/domingo-escalado?c=${codificarEstado(culto, musicas, dataCulto)}`;
 }
 
 /**
@@ -281,7 +281,7 @@ export function exibirLinkCompartilhavel(link: string): string {
         : url.host;
     return `${host}${url.pathname}?c=…`;
   } catch {
-    return 'millionsnest.com/musicscale/domingo-pronto?c=…';
+    return 'millionsnest.com/musicscale/domingo-escalado?c=…';
   }
 }
 
@@ -297,7 +297,7 @@ export function mensagemEquipe(culto: Culto, link: string, dataCulto?: string): 
 export function listaFormatada(culto: Culto, musicas: MusicaDomingoPronto[]): string {
   const ordenadas = ordenarPorMomento(musicas);
   return [
-    `Culto de ${culto} — montado no Domingo Pronto do MusicScale`,
+    `Culto de ${culto} — montado no Domingo Escalado do MusicScale`,
     ...ordenadas.map((musica, indice) => `${indice + 1}. ${musica.nome} (${musica.momento})`),
   ].join('\n');
 }

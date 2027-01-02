@@ -23,9 +23,9 @@ const slugs = [
 ];
 // Card rotativo esperado por artigo: variantes que giram e destino da padrão (HTML sem JS).
 // 1 Biblioteca Viva, 2 cifra/tom, 3 ferramentas, 4 confirmação, 5 direção ao vivo,
-// 6 assistente, 7 Domingo Pronto; demais são o texto do card de cada guia do lote 2.
+// 6 assistente, 7 Domingo Escalado; demais são o texto do card de cada guia do lote 2.
 const MS = 'https://www.millionsnest.com/musicscale';
-const DP = 'https://www.millionsnest.com/musicscale/domingo-pronto';
+const DP = 'https://www.millionsnest.com/musicscale/domingo-escalado';
 const promos = {
   'modelo-de-escala-de-louvor': [['4', '6', '3'], MS],
   'como-montar-escala-de-louvor': [['4', '6', '3'], MS],
@@ -49,7 +49,7 @@ for (const slug of slugs) {
 }
 
 // Catálogo de variantes no guias.js: toda variante citada precisa existir,
-// com destino MusicScale ou Domingo Pronto, e a rotação é por dia/visita (sem timer).
+// com destino MusicScale ou Domingo Escalado, e a rotação é por dia/visita (sem timer).
 const js = fs.readFileSync(path.join(guiasDir, 'guias.js'), 'utf8');
 const catalogo = {};
 for (const m of js.matchAll(/"([a-z0-9]+)": \{\s*"marca": "([^"]+)",\s*"chamada": "([^"]+)",\s*"apoio": "([^"]+)",\s*"botao": "([^"]+)",\s*"href": "([^"]+)"/g)) {
