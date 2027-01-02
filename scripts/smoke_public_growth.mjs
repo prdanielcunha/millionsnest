@@ -49,14 +49,14 @@ for (const profile of profiles) {
     await visible(hero);
     await checkWidth(); await shot('landing');
     if(verifyDomingoPronto) {
-      await go('/musicscale/domingo-pronto');
+      await go('/musicscale/domingo-escalado');
       await visible(page.getByRole('heading',{name:/Seu domingo/}));
       await visible(page.getByRole('button',{name:'Santa Ceia',exact:true}));
       await page.getByRole('button',{name:'Montar a ordem do culto',exact:true}).click();
       await visible(page.getByRole('heading',{name:'Culto de Santa Ceia organizado',exact:true}));
       await visible(page.getByRole('button',{name:'WhatsApp',exact:true}));
       await visible(page.getByRole('button',{name:/Salvar este culto no MusicScale/}));
-      await checkWidth(); await shot('domingo-pronto');
+      await checkWidth(); await shot('domingo-escalado');
       await go('/musicscale');
       await visible(page.locator('#music-hero-title'));
     }

@@ -79,7 +79,7 @@ assert.deepEqual(decodificarEstado(codigo)?.musicas, musicas);
 assert.equal(decodificarEstado(codificarEstado('Domingo', musicas, '2027-01-04'))?.dataCulto, '2027-01-04', 'data do culto viaja no link');
 assert.equal(
   montarLinkCompartilhavel('https://www.millionsnest.com', 'Santa Ceia', musicas),
-  `https://www.millionsnest.com/musicscale/domingo-pronto?c=${codigo}`,
+  `https://www.millionsnest.com/musicscale/domingo-escalado?c=${codigo}`,
 );
 
 // Payload inválido é descartado, nunca quebra a página.
@@ -94,13 +94,13 @@ assert.equal(nomeLongo?.musicas[0].nome.length, 80, 'nome é limitado a 80 carac
 
 assert.match(mensagemEquipe('Santa Ceia', 'https://exemplo.test/x', '2027-01-04'), /culto de Santa Ceia, 4 de janeiro/);
 assert.equal(
-  exibirLinkCompartilhavel(`http://localhost:4173/musicscale/domingo-pronto?c=${codigo}`),
-  'millionsnest.com/musicscale/domingo-pronto?c=…',
+  exibirLinkCompartilhavel(`http://localhost:4173/musicscale/domingo-escalado?c=${codigo}`),
+  'millionsnest.com/musicscale/domingo-escalado?c=…',
   'exibição do link é curta e elegante, sem localhost nem código longo',
 );
 assert.equal(
-  exibirLinkCompartilhavel(`https://www.millionsnest.com/musicscale/domingo-pronto?c=${codigo}`),
-  'www.millionsnest.com/musicscale/domingo-pronto?c=…',
+  exibirLinkCompartilhavel(`https://www.millionsnest.com/musicscale/domingo-escalado?c=${codigo}`),
+  'www.millionsnest.com/musicscale/domingo-escalado?c=…',
 );
 assert.match(listaFormatada('Santa Ceia', musicas), /1\. A Mensagem da Cruz \(Ceia\)/);
 for (const [culto, sugestoes] of Object.entries(SUGESTOES)) {
@@ -110,7 +110,7 @@ for (const [culto, sugestoes] of Object.entries(SUGESTOES)) {
 
 // --- Contrato de rota, entradas e identidade ---
 const app = ler('src/App.tsx');
-const rotaDomingo = app.indexOf('path="/musicscale/domingo-pronto"');
+const rotaDomingo = app.indexOf('path="/musicscale/domingo-escalado"');
 const rotaSlug = app.indexOf('path="/:slug"');
 assert.ok(rotaDomingo > -1 && rotaSlug > -1 && rotaDomingo < rotaSlug, 'rota explícita antes do catch-all /:slug');
 
@@ -146,13 +146,13 @@ assert.ok(pagina.includes("avisoInline('lista')"), 'aviso inline no fluxo da pá
 assert.ok(pagina.includes('Sugerimos o momento de cada música'), 'distribuição de momentos explicada com honestidade');
 
 const landing = ler('src/pages/MusicScaleLanding.tsx');
-assert.ok(landing.includes('href="/musicscale/domingo-pronto"'), 'landing liga para a ferramenta');
+assert.ok(landing.includes('href="/musicscale/domingo-escalado"'), 'landing liga para a ferramenta');
 assert.ok(landing.includes("t('musicscale:domingo_pronto_cta')"), 'CTA do hero na landing');
 assert.ok(landing.includes("t('musicscale:domingo_pronto_tools')"), 'Ferramentas gratuitas no header da landing');
 
 const navbar = ler('src/components/Navbar.tsx');
 assert.equal(
-  navbar.split('to="/musicscale/domingo-pronto"').length - 1,
+  navbar.split('to="/musicscale/domingo-escalado"').length - 1,
   2,
   'Navbar desktop e mobile ligam para a ferramenta',
 );
@@ -183,12 +183,19 @@ for (const acao of [
 assert.ok(rules.includes("data.metadata.keys().hasOnly(['action', 'source', 'culto', 'faixa'])"));
 
 // --- SEO e cache ---
-assert.ok(ler('public/sitemap.xml').includes('https://www.millionsnest.com/musicscale/domingo-pronto'));
+assert.ok(ler('public/sitemap.xml').includes('https://www.millionsnest.com/musicscale/domingo-escalado'));
 const robots = ler('public/robots.txt');
 for (const trecho of ['Disallow: /admin', 'Disallow: /dashboard', 'Disallow: /login', 'Disallow: /checkout', 'Sitemap:']) {
   assert.ok(robots.includes(trecho), `robots contém ${trecho}`);
 }
-assert.ok(ler('firebase.json').includes('musicscale/domingo-pronto$'), 'rota com no-cache no Hosting');
+const firebaseJson = ler('firebase.json');
+assert.ok(firebaseJson.includes('musicscale/domingo-escalado$'), 'rota nova com no-cache no Hosting');
+assert.ok(firebaseJson.includes('"/musicscale/domingo-pronto"'), 'redirect da rota antiga existe');
+assert.ok(firebaseJson.includes('"/musicscale/domingo-escalado"'), 'redirect aponta para a rota nova');
+assert.ok(firebaseJson.includes('"type": 301'), 'redirect permanente 301 preserva links compartilhados');
+assert.ok(pagina.includes("script.dataset.product = 'domingo-escalado'"), 'pixel identifica o produto domingo-escalado');
+assert.ok(pagina.includes("script.dataset.page = 'amostra'"), 'pixel identifica a página amostra');
+assert.ok(pagina.includes('O Domingo Pronto agora é Domingo Escalado'), 'aviso de transição do nome');
 
 // --- Conta gratuita separada do app ---
 const conta = ler('src/lib/domingoProntoConta.ts');
@@ -257,7 +264,8 @@ for (const trecho of [
 ]) {
   assert.ok(imagem.includes(trecho), `anúncio da imagem contém: ${trecho}`);
 }
-assert.ok(!imagem.includes('musicscale/domingo-pronto'), 'QR e endereço da imagem anunciam o app, não a ferramenta');
+assert.ok(!imagem.includes('musicscale/domingo-pronto') && !imagem.includes('musicscale/domingo-escalado'), 'QR e endereço da imagem anunciam o app, não a ferramenta');
+assert.ok(imagem.includes('DOMINGO ESCALADO · ORDEM DO LOUVOR'), 'imagem desenha o nome novo');
 assert.ok(pagina.includes('Compartilhar imagem no WhatsApp'), 'botão de imagem no WhatsApp');
 assert.ok(pagina.includes('Data do culto'), 'campo de data do culto');
 assert.ok(pagina.includes('object-contain'), 'logo oficial sem caixa/fundo, object-contain');
@@ -265,7 +273,7 @@ assert.ok(!/mark-192\.png"[^>]*object-cover/.test(pagina), 'logo nunca com objec
 assert.ok(analytics.includes('domingo_pronto_image_shared'), 'analytics mede imagem compartilhada');
 assert.ok(rules.includes('domingo_pronto_image_shared'), 'rules permitem medir imagem');
 
-console.log('PASS domingo-pronto: lógica, link, rota, entradas, i18n, analytics, SEO e conta gratuita separada');
+console.log('PASS domingo-escalado: lógica, link, rota, entradas, i18n, analytics, SEO e conta gratuita separada');
 
 // --- Pacote de conversão: lacunas, vitrine de telas reais, biblioteca ---
 for (const trecho of [
@@ -316,7 +324,7 @@ for (const trecho of [
   assert.ok(pagina.includes(trecho), `desejo/kit pastor contém: ${trecho}`);
 }
 assert.equal(pagina.split('<KitPastor').length - 1, 2, 'kit do pastor no resultado e em Meus cultos');
-console.log('PASS domingo-pronto conversão: desejo, lacunas, vitrine real, biblioteca e kit do pastor');
+console.log('PASS domingo-escalado conversão: desejo, lacunas, vitrine real, biblioteca e kit do pastor');
 
 
 // --- Cards de anúncio interativos (depois do valor, sem bloquear) ---
@@ -355,4 +363,4 @@ assert.ok(
   'vitrine de telas reais continua antes dos cards interativos',
 );
 assert.ok(!/14 dias/.test(pagina), 'cards sem teste de 14 dias: continua 7 dias');
-console.log('PASS domingo-pronto cards: transposição, presença e IA interativos depois do valor');
+console.log('PASS domingo-escalado cards: transposição, presença e IA interativos depois do valor');

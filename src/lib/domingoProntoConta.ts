@@ -1,8 +1,8 @@
-// Domingo Pronto — conta gratuita e cultos salvos.
+// Domingo Escalado — conta gratuita e cultos salvos.
 //
 // Modelo de conta (decisão de Daniel, 27/12/2026): é a MESMA conta
 // MillionsNest (mesmo Firebase Auth/uid do hub), em estado de
-// pré-cadastro: só o produto gratuito Domingo Pronto ativo, sem
+// pré-cadastro: só o produto gratuito Domingo Escalado ativo, sem
 // organização de igreja e sem tocar escalas/repertório do MusicScale.
 // Se a pessoa assinar MusicScale/Nest Affiliate/outro produto depois,
 // o mesmo uid/e-mail ganha o produto pago pelo fluxo normal do hub
@@ -52,7 +52,7 @@ export const COLECAO_LEADS = 'domingo_pronto_leads';
 export const COLECAO_CULTOS = 'domingo_pronto_cultos';
 export const MAX_CULTOS_SALVOS = 60;
 
-/** Marca que a conta nasceu no Domingo Pronto: o hub não deve criar organização. */
+/** Marca que a conta nasceu no Domingo Escalado: o hub não deve criar organização. */
 export const CHAVE_CONTA_GRATIS = 'mn_domingo_pronto_conta_gratis';
 const CHAVE_EMAIL = 'mn_domingo_pronto_email';
 const CHAVE_PENDENTE = 'mn_domingo_pronto_pendente';
@@ -150,7 +150,7 @@ export async function enviarLinkEmail(email: string): Promise<void> {
   if (MOCK_QA) {
     localStorage.setItem(CHAVE_CONTA_GRATIS, '1');
     localStorage.setItem(CHAVE_EMAIL, limpo);
-    localStorage.setItem('mn_mock_link', `${window.location.origin}/musicscale/domingo-pronto?entrar=1&mode=signIn&oobCode=mock-${limpo}`);
+    localStorage.setItem('mn_mock_link', `${window.location.origin}/musicscale/domingo-escalado?entrar=1&mode=signIn&oobCode=mock-${limpo}`);
     return;
   }
   localStorage.setItem(CHAVE_CONTA_GRATIS, '1');
@@ -165,7 +165,7 @@ export async function enviarLinkEmail(email: string): Promise<void> {
     // Sem essa checagem o fluxo segue; o Firebase ainda protege a conta.
   }
   await sendSignInLinkToEmail(auth, limpo, {
-    url: `${window.location.origin}/musicscale/domingo-pronto?entrar=1`,
+    url: `${window.location.origin}/musicscale/domingo-escalado?entrar=1`,
     handleCodeInApp: true,
   });
 }
@@ -413,7 +413,7 @@ export async function excluirCultoSalvo(id: string): Promise<void> {
 }
 
 export function linkCultoSalvo(origem: string, id: string): string {
-  return `${origem}/musicscale/domingo-pronto?s=${id}`;
+  return `${origem}/musicscale/domingo-escalado?s=${id}`;
 }
 
 export function exibirLinkCultoSalvo(link: string): string {
@@ -425,7 +425,7 @@ export function exibirLinkCultoSalvo(link: string): string {
         : url.host;
     return `${host}${url.pathname}${url.search}`;
   } catch {
-    return 'millionsnest.com/musicscale/domingo-pronto';
+    return 'millionsnest.com/musicscale/domingo-escalado';
   }
 }
 
