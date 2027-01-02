@@ -3519,7 +3519,7 @@ service cloud.firestore {
 
 
     // ==========================================
-    // DOMINGO PRONTO — conta gratuita e cultos salvos
+    // DOMINGO ESCALADO — conta gratuita e cultos salvos
     // Coleções próprias da ferramenta pública, separadas do app
     // MusicScale: nenhuma escrita em organização, escala ou repertório.
     // Lead é privado (dona + administrador global). Culto salvo é
@@ -3665,7 +3665,7 @@ service cloud.firestore {
           data.metadata.get('step', 0) >= 1 &&
           data.metadata.get('step', 0) <= 5;
 
-        // Domingo Pronto (ferramenta gratuita): só ação, culto e faixa de
+        // Domingo Escalado (ferramenta gratuita): só ação, culto e faixa de
         // quantidade. Nunca nomes de músicas ou qualquer texto da pessoa.
         let isDomingoPronto =
           data.eventType == 'app_usage' &&
