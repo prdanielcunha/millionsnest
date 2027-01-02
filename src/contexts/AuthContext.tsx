@@ -312,7 +312,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setProfile(null);
             setCanonicalContext(null);
 
-            // Conta gratuita do Domingo Pronto: a pessoa só salvou cultos na
+            // Conta gratuita do Domingo Escalado: a pessoa só salvou cultos na
             // ferramenta pública. Não criar organização nem perfil do hub;
             // o bootstrap normal acontece se ela um dia entrar no trial
             // (a página limpa esta marca antes de seguir para o login).

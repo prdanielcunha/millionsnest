@@ -146,18 +146,18 @@
     "href": "https://www.millionsnest.com/musicscale"
   },
   "7": {
-    "marca": "Domingo Pronto · Grátis",
+    "marca": "Domingo Escalado · Grátis",
     "chamada": "Monte a ordem deste culto em minutos e envie para a equipe.",
     "apoio": "Sem cadastro para montar. Para guardar, salve grátis com Google ou e-mail.",
     "botao": "Montar grátis",
-    "href": "https://www.millionsnest.com/musicscale/domingo-pronto"
+    "href": "https://www.millionsnest.com/musicscale/domingo-escalado"
   },
   "ordem": {
-    "marca": "Domingo Pronto · Grátis",
+    "marca": "Domingo Escalado · Grátis",
     "chamada": "E se essa ordem se montasse sozinha?",
-    "apoio": "Cole as músicas no Domingo Pronto e receba a sequência do culto pronta para enviar à equipe. Grátis, sem cadastro para montar.",
+    "apoio": "Cole as músicas no Domingo Escalado e receba a sequência do culto pronta para enviar à equipe. Grátis, sem cadastro para montar.",
     "botao": "Montar meu culto grátis",
-    "href": "https://www.millionsnest.com/musicscale/domingo-pronto"
+    "href": "https://www.millionsnest.com/musicscale/domingo-escalado"
   },
   "repertorio": {
     "marca": "MusicScale · Repertório da igreja",
@@ -174,11 +174,11 @@
     "href": "https://www.millionsnest.com/musicscale"
   },
   "domingo": {
-    "marca": "Domingo Pronto · Grátis",
+    "marca": "Domingo Escalado · Grátis",
     "chamada": "Já escolheu as músicas de domingo?",
-    "apoio": "Cole a lista no Domingo Pronto e receba a ordem do culto pronta para enviar à equipe pelo WhatsApp. Grátis, sem cadastro para montar.",
+    "apoio": "Cole a lista no Domingo Escalado e receba a ordem do culto pronta para enviar à equipe pelo WhatsApp. Grátis, sem cadastro para montar.",
     "botao": "Montar meu culto grátis",
-    "href": "https://www.millionsnest.com/musicscale/domingo-pronto"
+    "href": "https://www.millionsnest.com/musicscale/domingo-escalado"
   },
   "mensagens": {
     "marca": "MusicScale · Escala da equipe",
